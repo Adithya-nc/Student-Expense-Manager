@@ -1,0 +1,63 @@
+"""Student Expense Manager - Flask application factory."""
+import os
+
+from flask import (Flask, flash, jsonify, redirect, render_template, request,
+                   url_for)
+
+from . import db, models
+
+
+def create_app(config=None):
+    app = Flask(__name__)
+    app.config.update(
+        SECRET_KEY=os.environ.get("SECRET_KEY", "dev-secret-change-me"),
+        DATABASE_URL=os.environ.get("DATABASE_URL", "sqlite:///expenses.db"),
+    )
+    if config:
+        app.config.update(config)
+
+    db.init_app(app)
+
+    @app.route("/")
+    def index():
+        selected = request.args.get("category", "")
+        return render_template(
+            "index.html",
+            expenses=models.list_expenses(selected or None),
+            summary=models.get_summary(),
+            categories=models.CATEGORIES,
+            selected=selected,
+            today=models.date.today().isoformat(),
+        )
+
+    @app.route("/add", methods=["POST"])
+    def add():
+        data, errors = models.validate_expense(request.form)
+        if errors:
+            for message in errors:
+                flash(message, "error")
+        else:
+            models.add_expense(data)
+            flash("Expense added.", "success")
+        return redirect(url_for("index"))
+
+    @app.route("/delete/<int:expense_id>", methods=["POST"])
+    def delete(expense_id):
+        models.delete_expense(expense_id)
+        flash("Expense deleted.", "success")
+        return redirect(url_for("index"))
+
+    @app.route("/api/expenses")
+    def api_expenses():
+        return jsonify(models.list_expenses(request.args.get("category") or None))
+
+    @app.route("/health")
+    def health():
+        """Used by Docker HEALTHCHECK and monitoring."""
+        try:
+            db.get_db().query("SELECT 1 AS ok")
+            return jsonify(status="ok"), 200
+        except Exception as exc:  # pragma: no cover
+            return jsonify(status="error", detail=str(exc)), 503
+
+    return app
