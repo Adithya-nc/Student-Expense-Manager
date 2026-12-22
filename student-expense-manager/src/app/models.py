@@ -1,0 +1,97 @@
+"""Business logic for expenses (kept separate from the web routes)."""
+from datetime import date, datetime
+
+from .db import get_db
+
+CATEGORIES = [
+    "Food",
+    "Transport",
+    "Books & Supplies",
+    "Rent & Utilities",
+    "Entertainment",
+    "Health",
+    "Other",
+]
+
+
+def validate_expense(form):
+    """Return (clean_data, errors) for a submitted expense form."""
+    errors = []
+    title = (form.get("title") or "").strip()
+    category = (form.get("category") or "").strip()
+    note = (form.get("note") or "").strip()
+    spent_on = (form.get("spent_on") or "").strip() or date.today().isoformat()
+
+    if not title:
+        errors.append("Title is required.")
+    if category not in CATEGORIES:
+        errors.append("Please choose a valid category.")
+
+    amount = None
+    try:
+        amount = round(float(form.get("amount", "")), 2)
+        if amount <= 0:
+            errors.append("Amount must be greater than zero.")
+    except (TypeError, ValueError):
+        errors.append("Amount must be a number.")
+
+    try:
+        datetime.strptime(spent_on, "%Y-%m-%d")
+    except ValueError:
+        errors.append("Date must be in YYYY-MM-DD format.")
+
+    data = {
+        "title": title,
+        "amount": amount,
+        "category": category,
+        "spent_on": spent_on,
+        "note": note,
+    }
+    return data, errors
+
+
+def add_expense(data):
+    get_db().execute(
+        "INSERT INTO expenses (title, amount, category, spent_on, note) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (data["title"], data["amount"], data["category"], data["spent_on"], data["note"]),
+    )
+
+
+def list_expenses(category=None):
+    if category:
+        return get_db().query(
+            "SELECT * FROM expenses WHERE category = ? ORDER BY spent_on DESC, id DESC",
+            (category,),
+        )
+    return get_db().query("SELECT * FROM expenses ORDER BY spent_on DESC, id DESC")
+
+
+def delete_expense(expense_id):
+    get_db().execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
+
+
+def get_summary():
+    """Totals shown on the dashboard cards and category chart."""
+    db = get_db()
+    month_prefix = date.today().strftime("%Y-%m") + "%"
+    total = db.query("SELECT COALESCE(SUM(amount), 0) AS t, COUNT(*) AS c FROM expenses")[0]
+    month = db.query(
+        "SELECT COALESCE(SUM(amount), 0) AS t FROM expenses WHERE spent_on LIKE ?",
+        (month_prefix,),
+    )[0]
+    by_category = db.query(
+        "SELECT category, SUM(amount) AS total FROM expenses "
+        "GROUP BY category ORDER BY total DESC"
+    )
+    grand = float(total["t"])
+    for row in by_category:
+        row["total"] = float(row["total"])
+        row["percent"] = round(row["total"] / grand * 100) if grand else 0
+    return {
+        "total": round(grand, 2),
+        "count": int(total["c"]),
+        "this_month": round(float(month["t"]), 2),
+        "top_category": by_category[0]["category"] if by_category else "-",
+        "by_category": by_category,
+    }
