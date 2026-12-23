@@ -1,4 +1,6 @@
-# Student Expense Manager
+# CampusCoin · Student Expense Manager
+
+Build a monthly budget, preview the effect of a purchase and earn XP for reviewing spending. [Learn how the coach calculates your daily allowance](student-expense-manager/README.md#campuscoin-budget-coach).
 
 Track expenses in rupees, compare monthly spending, and export a filtered ledger. The [active Flask application](student-expense-manager/) uses SQLite locally and PostgreSQL with Docker Compose.
 
