@@ -70,8 +70,8 @@ def add_expense(data):
     )
 
 
-def list_expenses(category=None, search=None):
-    """List expenses, optionally filtered by category and keyword search."""
+def list_expenses(category=None, search=None, date_from=None, date_to=None):
+    """List expenses, optionally filtered by category, keyword search, and date range."""
     clauses = []
     params = []
     if category:
@@ -82,6 +82,12 @@ def list_expenses(category=None, search=None):
         pattern = f"%{term}%"
         clauses.append("(LOWER(title) LIKE ? OR LOWER(note) LIKE ?)")
         params.extend([pattern, pattern])
+    if date_from:
+        clauses.append("spent_on >= ?")
+        params.append(date_from)
+    if date_to:
+        clauses.append("spent_on <= ?")
+        params.append(date_to)
     sql = "SELECT * FROM expenses"
     if clauses:
         sql += " WHERE " + " AND ".join(clauses)

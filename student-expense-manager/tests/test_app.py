@@ -181,5 +181,14 @@ class ExpenseAppTests(unittest.TestCase):
         self.assertIn("Food", resp.get_json())
 
 
+    def test_list_expenses_date_range(self):
+        self.add(title="Jan", spent_on="2026-01-10")
+        self.add(title="Feb", spent_on="2026-02-15")
+        self.add(title="Mar", spent_on="2026-03-20")
+        with self.app.app_context():
+            items = models.list_expenses(date_from="2026-02-01", date_to="2026-02-28")
+        self.assertEqual([e["title"] for e in items], ["Feb"])
+
+
 if __name__ == "__main__":
     unittest.main()
