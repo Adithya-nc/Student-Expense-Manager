@@ -1,7 +1,11 @@
 """Business logic for expenses (kept separate from the web routes)."""
+import math
 from datetime import date, datetime
 
 from .db import get_db
+
+MAX_TITLE_LENGTH = 100
+MAX_NOTE_LENGTH = 200
 
 CATEGORIES = [
     "Food",
@@ -24,14 +28,22 @@ def validate_expense(form):
 
     if not title:
         errors.append("Title is required.")
+    elif len(title) > MAX_TITLE_LENGTH:
+        errors.append(f"Title must be at most {MAX_TITLE_LENGTH} characters.")
+    if len(note) > MAX_NOTE_LENGTH:
+        errors.append(f"Note must be at most {MAX_NOTE_LENGTH} characters.")
     if category not in CATEGORIES:
         errors.append("Please choose a valid category.")
 
     amount = None
     try:
-        amount = round(float(form.get("amount", "")), 2)
-        if amount <= 0:
-            errors.append("Amount must be greater than zero.")
+        parsed = float(form.get("amount", ""))
+        if not math.isfinite(parsed):
+            errors.append("Amount must be a finite number.")
+        else:
+            amount = round(parsed, 2)
+            if amount <= 0:
+                errors.append("Amount must be greater than zero.")
     except (TypeError, ValueError):
         errors.append("Amount must be a number.")
 
