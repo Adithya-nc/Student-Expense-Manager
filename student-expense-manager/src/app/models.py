@@ -194,6 +194,11 @@ def get_summary():
         "SELECT COALESCE(SUM(amount), 0) AS t FROM expenses WHERE spent_on LIKE ?",
         (month_prefix,),
     )[0]
+    housing = db.query(
+        "SELECT COALESCE(SUM(amount), 0) AS paid FROM expenses "
+        "WHERE spent_on LIKE ? AND category = ?",
+        (month_prefix, "Rent & Utilities"),
+    )[0]["paid"]
     by_category = db.query(
         "SELECT category, SUM(amount) AS total FROM expenses "
         "GROUP BY category ORDER BY total DESC"
@@ -254,6 +259,7 @@ def get_summary():
         "average": round(float(total["avg_amt"]), 2),
         "highest": round(float(total["max_amt"]), 2),
         "today_total": round(float(today_row["t"]), 2),
+        "housing_paid": round(float(housing), 2),
         "previous_month": round(float(last_month), 2),
         "this_month": round(float(month["t"]), 2),
         "top_category": by_category[0]["category"] if by_category else "-",

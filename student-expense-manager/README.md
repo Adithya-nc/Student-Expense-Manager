@@ -58,3 +58,15 @@ docker compose up --no-build
 ```
 
 The optional BuildKit secret is available only during dependency installation. The normal build uses the image's default trust configuration.
+
+## CampusCoin budget coach
+
+Open **Build my budget** and enter your full monthly funds, full housing cost and desired savings in rupees. The optional 10% suggestion uses funds after housing. You can change the target or set it to zero.
+
+The coach subtracts savings and all recorded spending this month, then reserves any unpaid housing costs. Record housing under **Rent & Utilities** to release that reserve as you pay bills. The coach divides the balance across remaining calendar days including today, rounding down to the nearest paisa. A negative balance shows a shortfall and a zero allowance. Savings are a target, with no automatic transfers. Other upcoming bills still need to fit within the allowance.
+
+Enter a current-month purchase to preview its effect before saving. Dashboard totals include every expense in the month, even if the ledger is filtered. Dates follow the server calendar. Refresh after midnight for the new day.
+
+**Monthly quests** award 40 XP for keeping a budget, 20 XP for the first daily review and 40 XP for reviewing three distinct days. You can check in without spending. These rewards are virtual. The budget and check-ins are local to this browser and reset for each new month. An existing spending limit becomes the first month's funds with zero savings and housing reserved. Clearing browser data removes plans and progress.
+
+Find sample data, print, shortcuts, accent colors and summary copying under **Tools**.

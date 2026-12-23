@@ -47,3 +47,20 @@ def test_csv_payment_and_extra_columns(client):
     result = client.post("/import", data={"file": (BytesIO(data), "data.csv")}, follow_redirects=True)
     assert "Skipped 1 invalid row" in result.text
     assert [x["payment_method"] for x in client.get("/api/expenses").json] == ["Cash"]
+
+
+def test_coach_counts_only_current_month_housing(client):
+    previous = date.today().replace(day=1) - timedelta(days=1)
+    for category, amount, day in [
+        ("Rent & Utilities", 1200, date.today()),
+        ("Rent & Utilities", 900, previous),
+        ("Food", 200, date.today()),
+    ]:
+        response = client.post("/api/expenses", json={
+            "title": "Bill", "amount": amount, "category": category, "spent_on": day.isoformat()
+        })
+        assert response.status_code == 201
+    assert client.get("/api/summary").json["housing_paid"] == 1200
+    page = client.get("/?category=Food").text
+    assert 'data-rent="1200.0"' in page
+    assert 'data-spent="1400.0"' in page

@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Student Expense Manager</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='campus.css') }}">
+  <script defer src="{{ url_for('static', filename='planner.js') }}"></script>
   <script>
     (function () {
       const saved = localStorage.getItem("sem-theme");
@@ -19,14 +21,18 @@
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand">
-        <span class="brand-icon" aria-hidden="true">₹</span>
-        <div>
-          <h1>Student Expense Manager</h1>
-          <p class="subtitle">Personal spending dashboard</p>
-        </div>
+        <span class="brand-icon">₹</span><h1>CampusCoin</h1>
       </div>
+    <nav class="view-tabs" aria-label="Dashboard sections">
+      <button type="button" class="view-tab" data-view="overview">Overview</button>
+      <button type="button" class="view-tab" data-view="analytics">Analytics</button>
+      <button type="button" class="view-tab" data-view="planning">Goals</button>
+      <button type="button" class="view-tab" data-view="ledger">Expenses</button>
+      <button type="button" class="view-tab active" data-view="all">All</button>
+    </nav>
       <div class="topbar-actions">
-
+        <button class="tools" popovertarget="utilities">Tools ▾</button>
+        <div id="utilities" popover>
         <div class="accent-picker" role="group" aria-label="Accent color theme">
           <button type="button" class="accent-dot" data-accent="indigo" style="background:#6366f1" title="Indigo theme" aria-label="Indigo theme"></button>
           <button type="button" class="accent-dot" data-accent="emerald" style="background:#10b981" title="Emerald theme" aria-label="Emerald theme"></button>
@@ -37,6 +43,9 @@
         <button type="button" id="split-bill-btn" class="theme-btn" aria-label="Split bill calculator" title="Split bill calculator">🧮</button>
         <button type="button" id="shortcuts-btn" class="theme-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
         <button type="button" id="print-report" class="theme-btn" aria-label="Print expense report" title="Print / Save PDF report">🖨️</button>
+
+          <button type="button" id="load-demo-btn" class="btn-secondary">Load sample data</button>
+        </div>
         <button type="button" id="theme-toggle" class="theme-btn" aria-label="Toggle dark mode" title="Toggle dark/light theme">
           <span class="theme-icon-light" aria-hidden="true">🌙</span>
           <span class="theme-icon-dark" aria-hidden="true">☀️</span>
@@ -46,29 +55,7 @@
   </header>
 
   <main class="container">
-    <section class="hero-banner">
-      <div class="hero-text">
-        <div class="month-label">{{ month_label }} · Monthly spending</div>
-        <h2 class="tabular">₹{{ "{:,.2f}".format(summary.this_month) }}</h2>
-        {% set delta = (summary.this_month - summary.previous_month)|round(2) %}
-        <p class="hero-sub">₹{{ "{:,.2f}".format(summary.previous_month) }} last month
-          {% if delta %} · ₹{{ "{:,.2f}".format(delta|abs) }} {{ 'more' if delta > 0 else 'less' }} this month{% endif %}
-        </p>
-      </div>
-      <div class="hero-actions">
-        <button type="button" id="hero-add-btn" class="btn hero-btn">+ Add expense</button>
-        <button type="button" id="hero-split-btn" class="btn-secondary hero-btn-sec">Split a bill</button>
-        <button type="button" id="load-demo-btn" class="btn-secondary hero-btn-sec" title="Add sample student expenses to preview charts">Load sample data</button>
-      </div>
-    </section>
-
-    <nav class="view-tabs" aria-label="Dashboard sections">
-      <button type="button" class="view-tab active" data-view="all">All</button>
-      <button type="button" class="view-tab" data-view="overview">Overview</button>
-      <button type="button" class="view-tab" data-view="analytics">Analytics</button>
-      <button type="button" class="view-tab" data-view="planning">Goals &amp; Recurring</button>
-      <button type="button" class="view-tab" data-view="ledger">Expenses</button>
-    </nav>
+    {% include 'planner.html' %}
 
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
@@ -85,47 +72,6 @@
         </div>
       {% endif %}
     {% endwith %}
-
-    <section class="stats" aria-label="Summary metrics">
-      <div class="card stat stat-total">
-        <div class="stat-head">
-          <span>All-time spending</span>
-          <span class="stat-badge" aria-hidden="true">₹</span>
-        </div>
-        <strong class="tabular">₹{{ '%.2f'|format(summary.total) }}</strong>
-      </div>
-      <div class="card stat stat-month">
-        <div class="stat-head">
-          <span>Today</span>
-          <span class="stat-badge" aria-hidden="true">📅</span>
-        </div>
-        <strong class="tabular">₹{{ '%.2f'|format(summary.today_total) }}</strong>
-      </div>
-      <div class="card stat stat-count">
-        <div class="stat-head">
-          <span>Expenses logged</span>
-          <span class="stat-badge" aria-hidden="true">#</span>
-        </div>
-        <strong class="tabular">{{ summary.count }}</strong>
-      </div>
-      <div class="card stat stat-top">
-        <div class="stat-head">
-          <span>Top category</span>
-          <span class="stat-badge" aria-hidden="true">★</span>
-        </div>
-        <strong>{{ summary.top_category }}</strong>
-      </div>
-    </section>
-
-    {% if summary.count %}
-    <div class="insights-strip tabular" aria-label="Spending insights">
-      <span>Average expense: <strong>₹{{ '%.2f'|format(summary.average) }}</strong></span>
-      <span class="dot-sep" aria-hidden="true">·</span>
-      <span>Highest single expense: <strong>₹{{ '%.2f'|format(summary.highest) }}</strong></span>
-      <span class="dot-sep" aria-hidden="true">·</span>
-      <span>Active categories: <strong>{{ summary.by_category|length }}</strong></span>
-    </div>
-    {% endif %}
 
     <div class="grid" data-section="overview">
       <section class="card">
@@ -174,6 +120,7 @@
           <label>Note (optional)
             <input type="text" name="note" maxlength="200" placeholder="Anything to remember">
           </label>
+          <output id="impact" aria-live="polite" hidden></output>
           <button type="submit" class="btn">Add expense</button>
         </form>
       </section>
@@ -214,19 +161,6 @@
               {% endfor %}
             </div>
           </div>
-          <div class="budget-box" data-month-spent="{{ '%.2f'|format(summary.this_month) }}">
-            <div class="budget-head">
-              <span class="budget-title">Monthly budget tracker</span>
-              <button type="button" id="edit-budget-btn" class="link-btn">Set budget</button>
-            </div>
-            <div class="budget-bar">
-              <div id="budget-fill" class="budget-fill" style="width: 0%"></div>
-            </div>
-            <div class="budget-meta tabular">
-              <span id="budget-status">No monthly budget set</span>
-              <span id="budget-remaining"></span>
-            </div>
-          </div>
         {% else %}
           <div class="empty-state">
             <div class="empty-icon" aria-hidden="true">📊</div>
@@ -255,6 +189,49 @@
       </section>
     </div>
 
+    <div data-section="analytics">
+    <section class="stats" aria-label="Summary metrics">
+      <div class="card stat stat-total">
+        <div class="stat-head">
+          <span>All-time spending</span>
+          <span class="stat-badge" aria-hidden="true">₹</span>
+        </div>
+        <strong class="tabular">₹{{ '%.2f'|format(summary.total) }}</strong>
+      </div>
+      <div class="card stat stat-month">
+        <div class="stat-head">
+          <span>Today</span>
+          <span class="stat-badge" aria-hidden="true">📅</span>
+        </div>
+        <strong class="tabular">₹{{ '%.2f'|format(summary.today_total) }}</strong>
+      </div>
+      <div class="card stat stat-count">
+        <div class="stat-head">
+          <span>Expenses logged</span>
+          <span class="stat-badge" aria-hidden="true">#</span>
+        </div>
+        <strong class="tabular">{{ summary.count }}</strong>
+      </div>
+      <div class="card stat stat-top">
+        <div class="stat-head">
+          <span>Top category</span>
+          <span class="stat-badge" aria-hidden="true">★</span>
+        </div>
+        <strong>{{ summary.top_category }}</strong>
+      </div>
+    </section>
+
+    {% if summary.count %}
+    <div class="insights-strip tabular" aria-label="Spending insights">
+      <span>Average expense: <strong>₹{{ '%.2f'|format(summary.average) }}</strong></span>
+      <span class="dot-sep" aria-hidden="true">·</span>
+      <span>Highest single expense: <strong>₹{{ '%.2f'|format(summary.highest) }}</strong></span>
+      <span class="dot-sep" aria-hidden="true">·</span>
+      <span>Active categories: <strong>{{ summary.by_category|length }}</strong></span>
+    </div>
+    {% endif %}
+
+    </div>
     {% if summary.monthly_trend or summary.daily_trend %}
     <div class="grid" data-section="analytics">
       {% if summary.daily_trend %}
@@ -586,7 +563,7 @@
     </div>
   </div>
 
-  <footer class="footer">Built with Flask · Docker · GitHub Actions</footer>
+  <footer class="footer">CampusCoin · Student Expense Manager</footer>
 
   <script>
     (function () {
@@ -751,50 +728,6 @@
           donutSvg.appendChild(circle);
           offset += seg;
         });
-      }
-
-      // Monthly Budget Tracker (persisted in localStorage)
-      const budgetBox = document.querySelector(".budget-box");
-      if (budgetBox) {
-        const monthSpent = parseFloat(budgetBox.dataset.monthSpent) || 0;
-        const fill = document.getElementById("budget-fill");
-        const statusEl = document.getElementById("budget-status");
-        const remEl = document.getElementById("budget-remaining");
-        const editBtn = document.getElementById("edit-budget-btn");
-
-        const renderBudget = function () {
-          const limit = parseFloat(localStorage.getItem("sem-monthly-budget")) || 0;
-          if (limit <= 0) {
-            fill.style.width = "0%";
-            fill.className = "budget-fill";
-            statusEl.textContent = "No monthly budget set";
-            remEl.textContent = "";
-            editBtn.textContent = "Set budget";
-            return;
-          }
-          const pct = Math.min(100, (monthSpent / limit) * 100);
-          const diff = limit - monthSpent;
-          fill.style.width = pct.toFixed(1) + "%";
-          fill.className = "budget-fill" + (monthSpent > limit ? " over" : pct >= 80 ? " warn" : "");
-          statusEl.textContent = "₹" + monthSpent.toFixed(2) + " / ₹" + limit.toFixed(2) + " (" + ((monthSpent / limit) * 100).toFixed(0) + "%)";
-          remEl.textContent = diff >= 0 ? "₹" + diff.toFixed(2) + " left" : "₹" + Math.abs(diff).toFixed(2) + " over";
-          editBtn.textContent = "Edit";
-        };
-
-        editBtn.addEventListener("click", function () {
-          const current = localStorage.getItem("sem-monthly-budget") || "";
-          const input = window.prompt("Enter your monthly budget in ₹ (leave blank to clear):", current);
-          if (input === null) return;
-          const val = parseFloat(input);
-          if (!input.trim() || isNaN(val) || val <= 0) {
-            localStorage.removeItem("sem-monthly-budget");
-          } else {
-            localStorage.setItem("sem-monthly-budget", val.toFixed(2));
-          }
-          renderBudget();
-        });
-
-        renderBudget();
       }
 
       // Print report button
@@ -1192,10 +1125,7 @@
       const goalsGrid = document.getElementById("goals-grid");
       const addGoalBtn = document.getElementById("add-goal-btn");
       if (goalsGrid) {
-        const defaultGoals = [
-          { id: 1, name: "Emergency Fund", target: 5000, saved: 2000 },
-          { id: 2, name: "Semester Trip", target: 3000, saved: 900 }
-        ];
+        const defaultGoals = [];
         const getGoals = function () {
           try {
             const raw = localStorage.getItem("sem-goals");
@@ -1260,7 +1190,7 @@
         localStorage.setItem("sem-view", view);
       };
       if (tabs.length) {
-        applyView(location.search ? "ledger" : localStorage.getItem("sem-view") || "all");
+        applyView(location.search ? "ledger" : localStorage.getItem("sem-view") || "overview");
         tabs.forEach(function (t) {
           t.addEventListener("click", function () { applyView(t.dataset.view); });
         });
@@ -1291,10 +1221,7 @@
       const recList = document.getElementById("recurring-list");
       const addRecBtn = document.getElementById("add-rec-btn");
       if (recList) {
-        const defaultRec = [
-          { id: 1, title: "Wi-Fi & Data", amount: 499, category: "Rent & Utilities", payment: "UPI" },
-          { id: 2, title: "Gym Membership", amount: 600, category: "Health", payment: "Card" }
-        ];
+        const defaultRec = [];
         const getRec = function () {
           try {
             const raw = localStorage.getItem("sem-recurring");
