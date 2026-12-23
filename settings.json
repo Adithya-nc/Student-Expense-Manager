@@ -1,4 +1,4 @@
 {
-  "python.testing.pytestArgs": ["tests"],
+  "python.testing.pytestArgs": ["student-expense-manager/tests"],
   "python.testing.pytestEnabled": true
 }

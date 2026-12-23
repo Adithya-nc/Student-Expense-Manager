@@ -80,6 +80,16 @@ class Database:
         cur.close()
         return rows
 
+    def insert_id(self, sql, params):
+        """Return the ID from this insert, independent of ledger sorting."""
+        with self.conn:
+            cur = self.conn.cursor()
+            if self.is_postgres:
+                cur.execute(self._sql(sql) + " RETURNING id", params)
+                return cur.fetchone()[0]
+            cur.execute(sql, params)
+            return cur.lastrowid
+
     def execute(self, sql, params=()):
         """Run an INSERT/UPDATE/DELETE, commit, and return affected row count."""
         cur = self.conn.cursor()
