@@ -17,13 +17,13 @@ WORKDIR /app
 COPY requirements.txt .
 
 # Install dependencies without keeping pip's download cache (smaller image)
-RUN pip install --no-cache-dir -r requirements.txt
+RUN --mount=type=secret,id=pip_cert if [ -f /run/secrets/pip_cert ]; then export PIP_CERT=/run/secrets/pip_cert; fi && pip install --no-cache-dir -r requirements.txt
 
 # Copy the application source code
 COPY src/ ./src/
 
 # Security: run as a non-root user
-RUN useradd --create-home appuser
+RUN useradd --create-home appuser && chmod -R a+rX /app/src
 USER appuser
 
 # Document the port the app listens on

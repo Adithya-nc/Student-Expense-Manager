@@ -5,7 +5,7 @@
       "name": "Run Expense Manager",
       "type": "debugpy",
       "request": "launch",
-      "program": "${workspaceFolder}/src/run.py",
+      "program": "${workspaceFolder}/student-expense-manager/src/run.py",
       "console": "integratedTerminal"
     }
   ]

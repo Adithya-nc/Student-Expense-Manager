@@ -22,6 +22,11 @@ PAYMENT_METHODS = ["UPI", "Cash", "Card", "NetBanking"]
 
 def validate_expense(form):
     """Return (clean_data, errors) for a submitted expense form."""
+    if not hasattr(form, "get") or any(
+        not isinstance(form.get(k, ""), str) or "\x00" in form.get(k, "")
+        for k in ("title", "category", "note", "spent_on", "payment_method")
+    ) or isinstance(form.get("amount"), bool):
+        return {}, ["Invalid expense fields."]
     errors = []
     title = (form.get("title") or "").strip()
     category = (form.get("category") or "").strip()
@@ -45,15 +50,17 @@ def validate_expense(form):
         parsed = float(form.get("amount", ""))
         if not math.isfinite(parsed):
             errors.append("Amount must be a finite number.")
+        elif parsed > 99999999.99:
+            errors.append("Amount exceeds 99,999,999.99.")
         else:
             amount = round(parsed, 2)
             if amount <= 0:
                 errors.append("Amount must be greater than zero.")
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         errors.append("Amount must be a number.")
 
     try:
-        datetime.strptime(spent_on, "%Y-%m-%d")
+        spent_on = datetime.strptime(spent_on, "%Y-%m-%d").date().isoformat()
     except ValueError:
         errors.append("Date must be in YYYY-MM-DD format.")
 
@@ -69,7 +76,7 @@ def validate_expense(form):
 
 
 def add_expense(data):
-    get_db().execute(
+    return get_db().insert_id(
         "INSERT INTO expenses (title, amount, category, spent_on, note, payment_method) "
         "VALUES (?, ?, ?, ?, ?, ?)",
         (
@@ -171,7 +178,13 @@ def delete_expenses(expense_ids):
 def get_summary():
     """Totals shown on the dashboard cards and category chart."""
     db = get_db()
-    month_prefix = date.today().strftime("%Y-%m") + "%"
+    first = date.today().replace(day=1)
+    previous = (first - timedelta(days=1)).replace(day=1)
+    month_prefix = first.strftime("%Y-%m") + "%"
+    last_month = db.query(
+        "SELECT COALESCE(SUM(amount), 0) AS t FROM expenses WHERE spent_on >= ? AND spent_on < ?",
+        (previous.isoformat(), first.isoformat()),
+    )[0]["t"]
     total = db.query(
         "SELECT COALESCE(SUM(amount), 0) AS t, COUNT(*) AS c, "
         "COALESCE(AVG(amount), 0) AS avg_amt, COALESCE(MAX(amount), 0) AS max_amt "
@@ -181,6 +194,11 @@ def get_summary():
         "SELECT COALESCE(SUM(amount), 0) AS t FROM expenses WHERE spent_on LIKE ?",
         (month_prefix,),
     )[0]
+    housing = db.query(
+        "SELECT COALESCE(SUM(amount), 0) AS paid FROM expenses "
+        "WHERE spent_on LIKE ? AND category = ?",
+        (month_prefix, "Rent & Utilities"),
+    )[0]["paid"]
     by_category = db.query(
         "SELECT category, SUM(amount) AS total FROM expenses "
         "GROUP BY category ORDER BY total DESC"
@@ -241,6 +259,8 @@ def get_summary():
         "average": round(float(total["avg_amt"]), 2),
         "highest": round(float(total["max_amt"]), 2),
         "today_total": round(float(today_row["t"]), 2),
+        "housing_paid": round(float(housing), 2),
+        "previous_month": round(float(last_month), 2),
         "this_month": round(float(month["t"]), 2),
         "top_category": by_category[0]["category"] if by_category else "-",
         "by_category": by_category,

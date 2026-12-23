@@ -19,7 +19,7 @@ services:
 
   app:
     build:
-      context: .
+      context: ./student-expense-manager
       dockerfile: docker/Dockerfile
     image: student-expense-manager:latest
     container_name: expense-app
