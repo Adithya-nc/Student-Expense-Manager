@@ -43,8 +43,10 @@ def create_app(config=None):
 
     @app.route("/delete/<int:expense_id>", methods=["POST"])
     def delete(expense_id):
-        models.delete_expense(expense_id)
-        flash("Expense deleted.", "success")
+        if models.delete_expense(expense_id):
+            flash("Expense deleted.", "success")
+        else:
+            flash("Expense not found.", "error")
         return redirect(url_for("index"))
 
     @app.route("/api/expenses")
