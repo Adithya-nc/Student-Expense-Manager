@@ -75,13 +75,15 @@
         <h2>Expenses</h2>
         <form method="get" action="{{ url_for('index') }}" class="filter">
           <input type="search" name="search" value="{{ search }}" placeholder="Search title or note...">
+          <input type="date" name="date_from" value="{{ date_from }}" aria-label="From date" onchange="this.form.submit()">
+          <input type="date" name="date_to" value="{{ date_to }}" aria-label="To date" onchange="this.form.submit()">
           <select name="category" onchange="this.form.submit()">
             <option value="">All categories</option>
             {% for c in categories %}
               <option value="{{ c }}" {% if c == selected %}selected{% endif %}>{{ c }}</option>
             {% endfor %}
           </select>
-          {% if selected or search %}
+          {% if selected or search or date_from or date_to %}
             <a href="{{ url_for('index') }}" class="clear-link">Clear</a>
           {% endif %}
         </form>
