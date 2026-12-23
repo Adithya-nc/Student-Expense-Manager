@@ -53,6 +53,17 @@ def create_app(config=None):
     def api_expenses():
         return jsonify(models.list_expenses(request.args.get("category") or None))
 
+    @app.route("/api/expenses/<int:expense_id>")
+    def api_expense_detail(expense_id):
+        expense = models.get_expense(expense_id)
+        if expense is None:
+            return jsonify(error="Expense not found."), 404
+        return jsonify(expense)
+
+    @app.route("/api/summary")
+    def api_summary():
+        return jsonify(models.get_summary())
+
     @app.route("/health")
     def health():
         """Used by Docker HEALTHCHECK and monitoring."""
