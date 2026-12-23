@@ -78,6 +78,43 @@ class ExpenseAppTests(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(data["amount"], 45.0)
 
+    def test_invalid_date_is_rejected(self):
+        response = self.add(spent_on="15-01-2026")
+        self.assertIn(b"Date must be in YYYY-MM-DD format.", response.data)
+
+    def test_non_finite_amount_is_rejected(self):
+        for bad in ("nan", "inf", "-inf"):
+            response = self.add(amount=bad)
+            self.assertIn(b"Amount must be a finite number.", response.data)
+        self.assertEqual(self.client.get("/api/expenses").get_json(), [])
+
+    def test_overlong_title_is_rejected(self):
+        response = self.add(title="x" * (models.MAX_TITLE_LENGTH + 1))
+        self.assertIn(b"Title must be at most 100 characters.", response.data)
+
+    def test_delete_missing_expense_shows_error(self):
+        response = self.client.post("/delete/9999", follow_redirects=True)
+        self.assertIn(b"Expense not found.", response.data)
+
+    def test_search_expenses_matches_title_and_note(self):
+        self.add(title="Metro ticket", note="To campus", category="Transport", amount="40")
+        self.add(title="Sandwich", note="Morning bite", category="Food", amount="80")
+        by_title = self.client.get("/api/expenses?search=metro").get_json()
+        by_note = self.client.get("/api/expenses?search=morning").get_json()
+        self.assertEqual([e["title"] for e in by_title], ["Metro ticket"])
+        self.assertEqual([e["title"] for e in by_note], ["Sandwich"])
+
+    def test_api_summary_and_single_expense(self):
+        self.add(title="Coffee", amount="60", category="Food")
+        expense_id = self.client.get("/api/expenses").get_json()[0]["id"]
+        detail = self.client.get(f"/api/expenses/{expense_id}")
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.get_json()["title"], "Coffee")
+        self.assertEqual(self.client.get("/api/expenses/9999").status_code, 404)
+        summary = self.client.get("/api/summary").get_json()
+        self.assertEqual(summary["total"], 60.0)
+        self.assertEqual(summary["count"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
