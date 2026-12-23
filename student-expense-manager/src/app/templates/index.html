@@ -5,49 +5,172 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Student Expense Manager</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script>
+    (function () {
+      const saved = localStorage.getItem("sem-theme");
+      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      if (saved === "dark" || (!saved && prefersDark)) {
+        document.documentElement.setAttribute("data-theme", "dark");
+      }
+    })();
+  </script>
 </head>
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
-      <h1>💸 Student Expense Manager</h1>
-      <span class="tag">DevOps Mini Project</span>
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">💸</span>
+        <div>
+          <h1>Student Expense Manager</h1>
+          <p class="subtitle">Track daily spending, category budgets &amp; monthly totals</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="tag">DevOps Mini Project</span>
+        <div class="accent-picker" role="group" aria-label="Accent color theme">
+          <button type="button" class="accent-dot" data-accent="indigo" style="background:#6366f1" title="Indigo theme" aria-label="Indigo theme"></button>
+          <button type="button" class="accent-dot" data-accent="emerald" style="background:#10b981" title="Emerald theme" aria-label="Emerald theme"></button>
+          <button type="button" class="accent-dot" data-accent="rose" style="background:#f43f5e" title="Rose theme" aria-label="Rose theme"></button>
+          <button type="button" class="accent-dot" data-accent="amber" style="background:#f59e0b" title="Amber theme" aria-label="Amber theme"></button>
+        </div>
+        <button type="button" id="copy-summary-btn" class="theme-btn" aria-label="Copy spending summary" title="Copy summary to clipboard">📋</button>
+        <button type="button" id="split-bill-btn" class="theme-btn" aria-label="Split bill calculator" title="Split bill calculator">🧮</button>
+        <button type="button" id="shortcuts-btn" class="theme-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
+        <button type="button" id="print-report" class="theme-btn" aria-label="Print expense report" title="Print / Save PDF report">🖨️</button>
+        <button type="button" id="theme-toggle" class="theme-btn" aria-label="Toggle dark mode" title="Toggle dark/light theme">
+          <span class="theme-icon-light" aria-hidden="true">🌙</span>
+          <span class="theme-icon-dark" aria-hidden="true">☀️</span>
+        </button>
+      </div>
     </div>
   </header>
 
   <main class="container">
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for kind, message in messages %}
-        <div class="flash {{ kind }}">{{ message }}</div>
-      {% endfor %}
-    {% endwith %}
-
-    <section class="stats">
-      <div class="card stat"><span>Total spent</span><strong>₹{{ '%.2f'|format(summary.total) }}</strong></div>
-      <div class="card stat"><span>This month</span><strong>₹{{ '%.2f'|format(summary.this_month) }}</strong></div>
-      <div class="card stat"><span>Expenses logged</span><strong>{{ summary.count }}</strong></div>
-      <div class="card stat"><span>Top category</span><strong>{{ summary.top_category }}</strong></div>
+    <section class="hero-banner">
+      <div class="hero-text">
+        <div class="hero-badges">
+          <span class="hero-badge" id="greeting-badge">✨ Student Wallet</span>
+          <span class="hero-badge hero-badge-today tabular" id="today-spend-badge" data-today-spent="{{ '%.2f'|format(summary.today_total) }}">Today: ₹{{ '%.2f'|format(summary.today_total) }}</span>
+        </div>
+        <h2 id="greeting-title">Stay on top of your campus spending</h2>
+        <p class="hero-sub">Log expenses in seconds, split bills with roommates, and track your monthly budget.</p>
+      </div>
+      <div class="hero-actions">
+        <button type="button" id="hero-add-btn" class="btn hero-btn">+ Quick Log</button>
+        <button type="button" id="hero-split-btn" class="btn-secondary hero-btn-sec">🧮 Split a Bill</button>
+        <button type="button" id="load-demo-btn" class="btn-secondary hero-btn-sec" title="Add sample student expenses to preview charts">✨ Sample Data</button>
+      </div>
     </section>
 
-    <div class="grid">
+    <nav class="view-tabs" aria-label="Dashboard sections">
+      <button type="button" class="view-tab active" data-view="all">All</button>
+      <button type="button" class="view-tab" data-view="overview">Overview</button>
+      <button type="button" class="view-tab" data-view="analytics">Analytics</button>
+      <button type="button" class="view-tab" data-view="planning">Goals &amp; Recurring</button>
+      <button type="button" class="view-tab" data-view="ledger">Expenses</button>
+    </nav>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack" aria-live="polite">
+          {% for kind, message in messages %}
+            <div class="flash {{ kind }}" role="status">
+              <span class="flash-text">
+                <strong aria-hidden="true">{{ '✓' if kind == 'success' else '!' }}</strong>
+                {{ message }}
+              </span>
+              <button type="button" class="flash-close" aria-label="Dismiss message" onclick="this.parentElement.remove()">✕</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <section class="stats" aria-label="Summary metrics">
+      <div class="card stat stat-total">
+        <div class="stat-head">
+          <span>Total spent</span>
+          <span class="stat-badge" aria-hidden="true">₹</span>
+        </div>
+        <strong class="tabular">₹{{ '%.2f'|format(summary.total) }}</strong>
+      </div>
+      <div class="card stat stat-month">
+        <div class="stat-head">
+          <span>This month</span>
+          <span class="stat-badge" aria-hidden="true">📅</span>
+        </div>
+        <strong class="tabular">₹{{ '%.2f'|format(summary.this_month) }}</strong>
+      </div>
+      <div class="card stat stat-count">
+        <div class="stat-head">
+          <span>Expenses logged</span>
+          <span class="stat-badge" aria-hidden="true">#</span>
+        </div>
+        <strong class="tabular">{{ summary.count }}</strong>
+      </div>
+      <div class="card stat stat-top">
+        <div class="stat-head">
+          <span>Top category</span>
+          <span class="stat-badge" aria-hidden="true">★</span>
+        </div>
+        <strong>{{ summary.top_category }}</strong>
+      </div>
+    </section>
+
+    {% if summary.count %}
+    <div class="insights-strip tabular" aria-label="Spending insights">
+      <span>Average expense: <strong>₹{{ '%.2f'|format(summary.average) }}</strong></span>
+      <span class="dot-sep" aria-hidden="true">·</span>
+      <span>Highest single expense: <strong>₹{{ '%.2f'|format(summary.highest) }}</strong></span>
+      <span class="dot-sep" aria-hidden="true">·</span>
+      <span>Active categories: <strong>{{ summary.by_category|length }}</strong></span>
+    </div>
+    {% endif %}
+
+    <div class="grid" data-section="overview">
       <section class="card">
-        <h2>Add expense</h2>
-        <form method="post" action="{{ url_for('add') }}" class="form">
-          <label>Title
+        <div class="card-head">
+          <h2>Add expense</h2>
+          <button type="button" id="save-template-btn" class="link-btn" title="Save current form as a quick template">+ Save template</button>
+        </div>
+        <div class="template-bar" id="template-bar" aria-label="Quick expense templates">
+          <span class="quick-label">Templates:</span>
+          <button type="button" class="chip chip-tpl" data-title="Hostel Rent" data-amount="5000" data-category="Rent & Utilities" data-note="Monthly room rent">🏠 Rent</button>
+          <button type="button" class="chip chip-tpl" data-title="Mess Bill" data-amount="2500" data-category="Food" data-note="Monthly mess">🍽️ Mess</button>
+          <button type="button" class="chip chip-tpl" data-title="Bus Pass" data-amount="300" data-category="Transport" data-note="Campus commute">🚌 Bus Pass</button>
+          <button type="button" class="chip chip-tpl" data-title="Mobile Recharge" data-amount="299" data-category="Other" data-note="Data &amp; calls">📱 Recharge</button>
+        </div>
+        <form method="post" action="{{ url_for('add') }}" class="form" id="add-expense-form">
+          <label>Title *
             <input type="text" name="title" maxlength="100" placeholder="e.g. Canteen lunch" required>
           </label>
           <div class="row">
-            <label>Amount (₹)
-              <input type="number" name="amount" step="0.01" min="0.01" placeholder="0.00" required>
+            <label>Amount (₹) *
+              <input type="number" id="amount-input" name="amount" step="0.01" min="0.01" placeholder="0.00" required>
             </label>
             <label>Date
               <input type="date" name="spent_on" value="{{ today }}">
             </label>
           </div>
-          <label>Category
-            <select name="category" required>
-              {% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
-            </select>
-          </label>
+          <div class="quick-amounts" aria-label="Quick amount presets">
+            <span class="quick-label">Quick add:</span>
+            <button type="button" class="chip" data-add="50">+₹50</button>
+            <button type="button" class="chip" data-add="100">+₹100</button>
+            <button type="button" class="chip" data-add="250">+₹250</button>
+            <button type="button" class="chip" data-add="500">+₹500</button>
+          </div>
+          <div class="row">
+            <label>Category *
+              <select name="category" required>
+                {% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+              </select>
+            </label>
+            <label>Payment method
+              <select name="payment_method">
+                {% for pm in payment_methods %}<option value="{{ pm }}">{{ pm }}</option>{% endfor %}
+              </select>
+            </label>
+          </div>
           <label>Note (optional)
             <input type="text" name="note" maxlength="200" placeholder="Anything to remember">
           </label>
@@ -56,53 +179,271 @@
       </section>
 
       <section class="card">
-        <h2>Spending by category</h2>
+        <div class="card-head">
+          <h2>Spending by category</h2>
+          {% if summary.by_category %}
+            <span class="card-hint tabular">{{ summary.by_category|length }} active</span>
+          {% endif %}
+        </div>
         {% if summary.by_category %}
-          {% for row in summary.by_category %}
-            <div class="bar-row">
-              <div class="bar-label"><span>{{ row.category }}</span><span>₹{{ '%.2f'|format(row.total) }} <small class="bar-pct">({{ row.percent }}%)</small></span></div>
-              <div class="bar"><div class="bar-fill" style="width: {{ row.percent }}%"></div></div>
+          <div class="analytics-wrap">
+            <div class="donut-wrap" aria-label="Category spending distribution">
+              <svg id="category-donut" viewBox="0 0 160 160" class="donut-svg" role="img" aria-label="Spending by category donut chart">
+                <circle class="donut-track" cx="80" cy="80" r="58" fill="none" stroke-width="20"></circle>
+              </svg>
+              <div class="donut-center">
+                <span class="donut-label">Total</span>
+                <strong class="donut-value tabular">₹{{ '%.0f'|format(summary.total) }}</strong>
+              </div>
             </div>
-          {% endfor %}
+            <div class="bars">
+              {% for row in summary.by_category %}
+                {% set cat_slug = row.category|lower|replace(' & ', '-')|replace(' ', '-') %}
+                <div class="bar-row" data-cat-slug="{{ cat_slug }}" data-cat-name="{{ row.category }}" data-cat-pct="{{ row.percent }}" data-cat-total="{{ '%.2f'|format(row.total) }}">
+                  <div class="bar-label">
+                    <a href="{{ url_for('index', category=row.category) }}" class="cat-dot-wrap cat-filter-link" title="Filter by {{ row.category }}">
+                      <span class="cat-dot cat-{{ cat_slug }}" aria-hidden="true"></span>
+                      {{ row.category }}
+                    </a>
+                    <span class="tabular">₹{{ '%.2f'|format(row.total) }} <small class="bar-pct">({{ row.percent }}%)</small></span>
+                  </div>
+                  <div class="bar" role="progressbar" aria-valuenow="{{ row.percent }}" aria-valuemin="0" aria-valuemax="100">
+                    <div class="bar-fill cat-{{ cat_slug }}" style="width: {{ row.percent }}%"></div>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="budget-box" data-month-spent="{{ '%.2f'|format(summary.this_month) }}">
+            <div class="budget-head">
+              <span class="budget-title">Monthly budget tracker</span>
+              <button type="button" id="edit-budget-btn" class="link-btn">Set budget</button>
+            </div>
+            <div class="budget-bar">
+              <div id="budget-fill" class="budget-fill" style="width: 0%"></div>
+            </div>
+            <div class="budget-meta tabular">
+              <span id="budget-status">No monthly budget set</span>
+              <span id="budget-remaining"></span>
+            </div>
+          </div>
         {% else %}
-          <p class="muted">No data yet. Add your first expense.</p>
+          <div class="empty-state">
+            <div class="empty-icon" aria-hidden="true">📊</div>
+            <p class="empty-title">No spending data yet</p>
+            <p class="muted">Add your first expense to see your category breakdown.</p>
+          </div>
         {% endif %}
       </section>
     </div>
 
-    <section class="card">
-      <div class="list-head">
-        <h2>Expenses</h2>
-        <form method="get" action="{{ url_for('index') }}" class="filter">
-          <input type="search" name="search" value="{{ search }}" placeholder="Search title or note...">
-          <input type="date" name="date_from" value="{{ date_from }}" aria-label="From date" onchange="this.form.submit()">
-          <input type="date" name="date_to" value="{{ date_to }}" aria-label="To date" onchange="this.form.submit()">
-          <select name="category" onchange="this.form.submit()">
-            <option value="">All categories</option>
-            {% for c in categories %}
-              <option value="{{ c }}" {% if c == selected %}selected{% endif %}>{{ c }}</option>
-            {% endfor %}
-          </select>
-          {% if selected or search or date_from or date_to %}
-            <a href="{{ url_for('index') }}" class="clear-link">Clear</a>
-          {% endif %}
-        </form>
+    <div class="grid" data-section="planning">
+      <section class="card">
+        <div class="card-head">
+          <h2>🎯 Savings Goals</h2>
+          <button type="button" id="add-goal-btn" class="link-btn">+ New goal</button>
+        </div>
+        <div id="goals-grid" class="goals-grid"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>🔁 Recurring Subscriptions</h2>
+          <button type="button" id="add-rec-btn" class="link-btn">+ Add recurring</button>
+        </div>
+        <div id="recurring-list" class="recurring-list"></div>
+      </section>
+    </div>
+
+    {% if summary.monthly_trend or summary.daily_trend %}
+    <div class="grid" data-section="analytics">
+      {% if summary.daily_trend %}
+      <section class="card">
+        <div class="card-head">
+          <h2>7-Day Daily Spend</h2>
+          <span class="card-hint">Last 7 days</span>
+        </div>
+        <div class="trend-chart" role="list" aria-label="7-day daily spending">
+          {% for d in summary.daily_trend %}
+            <div class="trend-col" role="listitem">
+              <span class="trend-amt tabular">₹{{ '%.0f'|format(d.total) }}</span>
+              <div class="trend-track">
+                <div class="trend-bar trend-bar-daily" style="height: {{ [d.percent, 6]|max if d.total > 0 else 4 }}%" title="{{ d.date }}: ₹{{ '%.2f'|format(d.total) }}"></div>
+              </div>
+              <span class="trend-month tabular">{{ d.label }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      {% if summary.monthly_trend %}
+      <section class="card">
+        <div class="card-head">
+          <h2>Monthly Spending Trend</h2>
+          <span class="card-hint">Last {{ summary.monthly_trend|length }} month(s)</span>
+        </div>
+        <div class="trend-chart" role="list" aria-label="Monthly spending trend">
+          {% for m in summary.monthly_trend %}
+            <div class="trend-col" role="listitem">
+              <span class="trend-amt tabular">₹{{ '%.0f'|format(m.total) }}</span>
+              <div class="trend-track">
+                <div class="trend-bar" style="height: {{ [m.percent, 6]|max }}%" title="{{ m.month }}: ₹{{ '%.2f'|format(m.total) }}"></div>
+              </div>
+              <span class="trend-month tabular">{{ m.month }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if summary.by_payment %}
+    <section class="card" data-section="analytics">
+      <div class="card-head">
+        <h2>💳 Payment Methods</h2>
+        <span class="card-hint">Breakdown by method</span>
       </div>
+      <div class="payment-grid">
+        {% for p in summary.by_payment %}
+          <a href="{{ url_for('index', payment_method=p.method) }}" class="payment-tile">
+            <span class="payment-name">{{ p.method }}</span>
+            <strong class="tabular">₹{{ '%.2f'|format(p.total) }}</strong>
+            <small class="muted tabular">{{ p.count }} txns</small>
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="card" data-section="ledger">
+      <div class="list-head">
+        <div class="list-title-wrap">
+          <h2>Expenses</h2>
+          {% if expenses %}
+            {% set filtered_sum = expenses|sum(attribute='amount') %}
+            <span class="count-pill tabular">{{ expenses|length }} shown</span>
+            <span class="count-pill count-pill-primary tabular" id="filtered-total">Total ₹{{ '%.2f'|format(filtered_sum) }}</span>
+          {% endif %}
+        </div>
+        <div class="list-controls">
+          <form method="get" action="{{ url_for('index') }}" class="filter" id="filter-form">
+            <input type="search" id="live-search" name="search" value="{{ search }}" placeholder="Search title or note... (/)" aria-label="Search expenses">
+            <select name="category" onchange="this.form.submit()" aria-label="Filter by category">
+              <option value="">All categories</option>
+              {% for c in categories %}
+                <option value="{{ c }}" {% if c == selected %}selected{% endif %}>{{ c }}</option>
+              {% endfor %}
+            </select>
+            <select name="payment_method" onchange="this.form.submit()" aria-label="Filter by payment method">
+              <option value="">All payments</option>
+              {% for pm in payment_methods %}
+                <option value="{{ pm }}" {% if pm == selected_payment %}selected{% endif %}>{{ pm }}</option>
+              {% endfor %}
+            </select>
+            <input type="date" name="date_from" value="{{ date_from }}" aria-label="From date" title="From date">
+            <input type="date" name="date_to" value="{{ date_to }}" aria-label="To date" title="To date">
+            <button type="submit" class="btn-secondary">Filter</button>
+            {% if selected or search or date_from or date_to or selected_payment or pinned_only %}
+              <a href="{{ url_for('index') }}" class="clear-link">Clear</a>
+            {% endif %}
+          </form>
+          <a href="{{ url_for('index', pinned='0' if pinned_only else '1') }}" class="btn-secondary {% if pinned_only %}btn-active{% endif %}" title="Show starred expenses only">★ Starred</a>
+          <div class="date-presets" aria-label="Quick date filters">
+            <button type="button" class="chip chip-date" data-preset="today">Today</button>
+            <button type="button" class="chip chip-date" data-preset="week">Last 7 days</button>
+            <button type="button" class="chip chip-date" data-preset="month">This month</button>
+          </div>
+          <button type="button" id="open-import-btn" class="btn-secondary" title="Import expenses from CSV">Import CSV</button>
+          {% if expenses %}
+            <button type="button" id="export-csv" class="btn-secondary" title="Download visible expenses as CSV">Export CSV</button>
+            <button type="button" id="export-json" class="btn-secondary" title="Download visible expenses as JSON">Export JSON</button>
+            <form method="post" action="{{ url_for('clear_all') }}" onsubmit="return confirm('Delete ALL expenses? This cannot be undone.');" style="display:inline">
+              <button type="submit" class="btn-secondary btn-danger-outline" title="Delete all expenses">Clear All</button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+
       {% if expenses %}
+      <div class="cat-pills-bar" aria-label="Quick category filter">
+        <a href="{{ url_for('index') }}" class="cat-filter-pill {% if not selected %}active{% endif %}">All</a>
+        {% set cat_icons = {'Food': '🍔', 'Transport': '🚌', 'Books & Supplies': '📚', 'Rent & Utilities': '🏠', 'Entertainment': '🎬', 'Health': '💊', 'Other': '📦'} %}
+        {% for c in categories %}
+          <a href="{{ url_for('index', category=c) }}" class="cat-filter-pill {% if c == selected %}active{% endif %}">
+            <span>{{ cat_icons.get(c, '•') }}</span> {{ c }}
+          </a>
+        {% endfor %}
+      </div>
+
+      <form method="post" action="{{ url_for('delete_bulk') }}" id="bulk-delete-form" class="bulk-bar" hidden>
+        <span id="bulk-count" class="tabular">0 selected</span>
+        <div class="bulk-actions">
+          <button type="button" id="bulk-clear" class="btn-secondary">Clear selection</button>
+          <button type="submit" class="btn-danger">Delete selected</button>
+        </div>
+      </form>
+
       <div class="table-wrap">
-        <table>
-          <thead><tr><th>Date</th><th>Title</th><th>Category</th><th class="num">Amount</th><th></th></tr></thead>
+        <table id="expenses-table">
+          <thead>
+            <tr>
+              <th class="check-col"><input type="checkbox" id="select-all" aria-label="Select all visible expenses"></th>
+              <th><button type="button" class="sort-btn" data-sort="date">Date <span aria-hidden="true">↕</span></button></th>
+              <th>Title</th>
+              <th>Category</th>
+              <th>Method</th>
+              <th class="num"><button type="button" class="sort-btn sort-num" data-sort="amount">Amount <span aria-hidden="true">↕</span></button></th>
+              <th class="actions-col"></th>
+            </tr>
+          </thead>
           <tbody>
           {% for e in expenses %}
-            <tr>
-              <td>{{ e.spent_on }}</td>
-              <td>{{ e.title }}{% if e.note %}<small>{{ e.note }}</small>{% endif %}</td>
-              <td><span class="pill">{{ e.category }}</span></td>
-              <td class="num">₹{{ '%.2f'|format(e.amount) }}</td>
-              <td>
-                <form method="post" action="{{ url_for('delete', expense_id=e.id) }}" onsubmit="return confirm('Delete this expense?');">
-                  <button class="icon-btn" title="Delete" aria-label="Delete">✕</button>
-                </form>
+            {% set cat_slug = e.category|lower|replace(' & ', '-')|replace(' ', '-') %}
+            <tr class="{% if e.is_pinned %}row-pinned{% endif %}" data-id="{{ e.id }}" data-date="{{ e.spent_on }}" data-amount="{{ e.amount }}" data-title="{{ e.title|e }}" data-category="{{ e.category|e }}" data-payment="{{ (e.payment_method or 'UPI')|e }}" data-note="{{ (e.note or '')|e }}">
+              <td class="check-col"><input type="checkbox" class="row-check" name="expense_ids" value="{{ e.id }}" form="bulk-delete-form" aria-label="Select {{ e.title }}"></td>
+              <td class="tabular date-cell">{{ e.spent_on }}</td>
+              <td class="title-cell">
+                <span class="expense-title">{{ e.title }}</span>
+                {% if e.note %}<small>{{ e.note }}</small>{% endif %}
+              </td>
+              <td><a href="{{ url_for('index', category=e.category) }}" class="pill cat-{{ cat_slug }} pill-link" title="Filter by {{ e.category }}">{{ e.category }}</a></td>
+              <td><span class="method-badge">{{ e.payment_method or 'UPI' }}</span></td>
+              <td class="num tabular amount-cell">₹{{ '%.2f'|format(e.amount) }}</td>
+              <td class="actions-col">
+                <div class="row-actions">
+                  <form method="post" action="{{ url_for('toggle_pin', expense_id=e.id) }}" style="display:inline">
+                    <button type="submit" class="icon-btn pin-btn {% if e.is_pinned %}pinned{% endif %}" title="{{ 'Unstar' if e.is_pinned else 'Star' }} {{ e.title }}" aria-label="{{ 'Unstar' if e.is_pinned else 'Star' }} {{ e.title }}">★</button>
+                  </form>
+                  <button
+                    type="button"
+                    class="icon-btn dup-btn"
+                    title="Duplicate {{ e.title }}"
+                    aria-label="Duplicate {{ e.title }}"
+                    data-title="{{ e.title|e }}"
+                    data-amount="{{ '%.2f'|format(e.amount) }}"
+                    data-category="{{ e.category|e }}"
+                    data-payment="{{ (e.payment_method or 'UPI')|e }}"
+                    data-note="{{ (e.note or '')|e }}"
+                  >⧉</button>
+                  <button
+                    type="button"
+                    class="icon-btn edit-btn"
+                    title="Edit {{ e.title }}"
+                    aria-label="Edit {{ e.title }}"
+                    data-edit-url="{{ url_for('edit', expense_id=e.id) }}"
+                    data-title="{{ e.title|e }}"
+                    data-amount="{{ '%.2f'|format(e.amount) }}"
+                    data-spent-on="{{ e.spent_on }}"
+                    data-category="{{ e.category|e }}"
+                    data-payment="{{ (e.payment_method or 'UPI')|e }}"
+                    data-note="{{ (e.note or '')|e }}"
+                  >✎</button>
+                  <form method="post" action="{{ url_for('delete', expense_id=e.id) }}" class="delete-form" data-expense-title="{{ e.title|e }}">
+                    <button type="submit" class="icon-btn" title="Delete {{ e.title }}" aria-label="Delete {{ e.title }}">✕</button>
+                  </form>
+                </div>
               </td>
             </tr>
           {% endfor %}
@@ -110,11 +451,898 @@
         </table>
       </div>
       {% else %}
-        <p class="muted">Nothing here yet.</p>
+        <div class="empty-state">
+          <div class="empty-icon" aria-hidden="true">🧾</div>
+          <p class="empty-title">{{ 'No matching expenses' if (selected or search) else 'Nothing here yet' }}</p>
+          <p class="muted">
+            {% if selected or search %}
+              Try clearing your search or category filter.
+            {% else %}
+              Log your first expense using the form above.
+            {% endif %}
+          </p>
+        </div>
       {% endif %}
     </section>
   </main>
 
+  <div id="split-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="split-modal-title">
+    <div class="modal-card modal-card-lg">
+      <h3 id="split-modal-title">🧮 Split Bill Calculator</h3>
+      <p class="muted" style="margin-bottom: 12px;">Split food, rent, or cab fares with friends and log your share.</p>
+      <div class="form">
+        <label>Description
+          <input type="text" id="split-title" placeholder="e.g. Pizza night with roommates">
+        </label>
+        <div class="row">
+          <label>Total Bill (₹)
+            <input type="number" id="split-total" step="0.01" min="0.01" placeholder="600.00">
+          </label>
+          <label>People
+            <input type="number" id="split-people" min="1" value="2">
+          </label>
+        </div>
+        <div class="row">
+          <label>Tip (%)
+            <input type="number" id="split-tip" min="0" value="0">
+          </label>
+          <label>Category
+            <select id="split-category">
+              {% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+            </select>
+          </label>
+        </div>
+        <div class="split-result">
+          <span>Your share:</span>
+          <strong id="split-share" class="tabular">₹0.00</strong>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="split-cancel" class="btn-secondary">Cancel</button>
+          <button type="button" id="split-apply" class="btn btn-inline">Use My Share</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="import-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
+    <div class="modal-card modal-card-lg">
+      <h3 id="import-modal-title">Import expenses from CSV</h3>
+      <p class="muted" style="margin-bottom: 12px;">Expected columns: <code>Date, Title, Category, Amount, Note</code> (matching Export CSV).</p>
+      <form method="post" action="{{ url_for('import_csv') }}" enctype="multipart/form-data" class="form">
+        <label>CSV File *
+          <input type="file" name="file" accept=".csv,text/csv" required>
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="import-cancel" class="btn-secondary">Cancel</button>
+          <button type="submit" class="btn btn-inline">Import CSV</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="shortcuts-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="shortcuts-modal-title">
+    <div class="modal-card">
+      <h3 id="shortcuts-modal-title">Keyboard shortcuts</h3>
+      <ul class="shortcut-list">
+        <li><kbd>/</kbd> <span>Focus search box</span></li>
+        <li><kbd>N</kbd> <span>Focus new expense title</span></li>
+        <li><kbd>T</kbd> <span>Toggle dark / light mode</span></li>
+        <li><kbd>?</kbd> <span>Open this shortcuts guide</span></li>
+        <li><kbd>Esc</kbd> <span>Close open dialog</span></li>
+      </ul>
+      <div class="modal-actions">
+        <button type="button" id="shortcuts-close" class="btn-secondary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="edit-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+    <div class="modal-card modal-card-lg">
+      <h3 id="edit-modal-title">Edit expense</h3>
+      <form method="post" id="edit-expense-form" class="form">
+        <label>Title *
+          <input type="text" name="title" id="edit-title" maxlength="100" required>
+        </label>
+        <div class="row">
+          <label>Amount (₹) *
+            <input type="number" name="amount" id="edit-amount" step="0.01" min="0.01" required>
+          </label>
+          <label>Date
+            <input type="date" name="spent_on" id="edit-spent-on" required>
+          </label>
+        </div>
+        <div class="row">
+          <label>Category *
+            <select name="category" id="edit-category" required>
+              {% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+            </select>
+          </label>
+          <label>Payment method
+            <select name="payment_method" id="edit-payment">
+              {% for pm in payment_methods %}<option value="{{ pm }}">{{ pm }}</option>{% endfor %}
+            </select>
+          </label>
+        </div>
+        <label>Note (optional)
+          <input type="text" name="note" id="edit-note" maxlength="200">
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="edit-cancel" class="btn-secondary">Cancel</button>
+          <button type="submit" class="btn btn-inline">Save changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="confirm-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <h3 id="modal-title">Delete expense?</h3>
+      <p id="modal-desc" class="muted">This action cannot be undone.</p>
+      <div class="modal-actions">
+        <button type="button" id="modal-cancel" class="btn-secondary">Cancel</button>
+        <button type="button" id="modal-confirm" class="btn-danger">Delete</button>
+      </div>
+    </div>
+  </div>
+
   <footer class="footer">Built with Flask · Docker · GitHub Actions</footer>
+
+  <script>
+    (function () {
+      // Theme toggle
+      const themeBtn = document.getElementById("theme-toggle");
+      if (themeBtn) {
+        themeBtn.addEventListener("click", function () {
+          const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+          if (isDark) {
+            document.documentElement.removeAttribute("data-theme");
+            localStorage.setItem("sem-theme", "light");
+          } else {
+            document.documentElement.setAttribute("data-theme", "dark");
+            localStorage.setItem("sem-theme", "dark");
+          }
+        });
+      }
+
+      // Auto-dismiss flash messages after 4.5s
+      document.querySelectorAll(".flash").forEach(function (el) {
+        setTimeout(function () {
+          el.classList.add("flash-hide");
+          setTimeout(function () { el.remove(); }, 250);
+        }, 4500);
+      });
+
+      // Quick-amount chips
+      const amountInput = document.getElementById("amount-input");
+      document.querySelectorAll(".chip[data-add]").forEach(function (chip) {
+        chip.addEventListener("click", function () {
+          const add = parseFloat(chip.getAttribute("data-add")) || 0;
+          const current = parseFloat(amountInput.value) || 0;
+          amountInput.value = (current + add).toFixed(2);
+          amountInput.focus();
+        });
+      });
+
+      // Client-side table sorting (Date / Amount)
+      const table = document.getElementById("expenses-table");
+      if (table) {
+        const tbody = table.querySelector("tbody");
+        let sortState = { key: null, asc: true };
+        table.querySelectorAll(".sort-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const key = btn.getAttribute("data-sort");
+            sortState.asc = sortState.key === key ? !sortState.asc : (key === "amount" ? false : true);
+            sortState.key = key;
+
+            const rows = Array.from(tbody.querySelectorAll("tr"));
+            rows.sort(function (a, b) {
+              if (key === "amount") {
+                const diff = parseFloat(a.dataset.amount) - parseFloat(b.dataset.amount);
+                return sortState.asc ? diff : -diff;
+              }
+              const cmp = a.dataset.date.localeCompare(b.dataset.date);
+              return sortState.asc ? cmp : -cmp;
+            });
+            rows.forEach(function (r) { tbody.appendChild(r); });
+          });
+        });
+      }
+
+      // Export visible rows to CSV
+      const exportBtn = document.getElementById("export-csv");
+      if (exportBtn && table) {
+        exportBtn.addEventListener("click", function () {
+          const rows = Array.from(table.querySelectorAll("tbody tr"));
+          const escapeCsv = function (v) {
+            const s = String(v || "").replace(/"/g, '""');
+            return '"' + s + '"';
+          };
+          const lines = ["Date,Title,Category,Amount,Note"];
+          rows.forEach(function (r) {
+            lines.push([
+              escapeCsv(r.dataset.date),
+              escapeCsv(r.dataset.title),
+              escapeCsv(r.dataset.category),
+              escapeCsv(r.dataset.amount),
+              escapeCsv(r.dataset.note)
+            ].join(","));
+          });
+          const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "expenses.csv";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+        });
+      }
+
+      // Custom delete confirmation modal
+      const modal = document.getElementById("confirm-modal");
+      const modalDesc = document.getElementById("modal-desc");
+      const modalCancel = document.getElementById("modal-cancel");
+      const modalConfirm = document.getElementById("modal-confirm");
+      let pendingForm = null;
+
+      if (modal) {
+        document.querySelectorAll(".delete-form").forEach(function (form) {
+          form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            pendingForm = form;
+            const title = form.getAttribute("data-expense-title") || "this expense";
+            modalDesc.textContent = 'Remove "' + title + '"? This action cannot be undone.';
+            modal.hidden = false;
+            modalConfirm.focus();
+          });
+        });
+
+        const closeModal = function () {
+          modal.hidden = true;
+          pendingForm = null;
+        };
+        modalCancel.addEventListener("click", closeModal);
+        modal.addEventListener("click", function (e) {
+          if (e.target === modal) closeModal();
+        });
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "Escape" && !modal.hidden) closeModal();
+        });
+        modalConfirm.addEventListener("click", function () {
+          if (pendingForm) pendingForm.submit();
+        });
+      }
+
+      // Render SVG Donut Chart from category rows
+      const donutSvg = document.getElementById("category-donut");
+      if (donutSvg) {
+        const colors = {
+          "food": "#10b981",
+          "transport": "#0ea5e9",
+          "books-supplies": "#8b5cf6",
+          "rent-utilities": "#f59e0b",
+          "entertainment": "#ec4899",
+          "health": "#ef4444",
+          "other": "#64748b"
+        };
+        const r = 58;
+        const circ = 2 * Math.PI * r;
+        let offset = 0;
+        document.querySelectorAll(".bar-row[data-cat-slug]").forEach(function (row) {
+          const pct = parseFloat(row.dataset.catPct) || 0;
+          if (pct <= 0) return;
+          const seg = (pct / 100) * circ;
+          const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+          circle.setAttribute("cx", "80");
+          circle.setAttribute("cy", "80");
+          circle.setAttribute("r", String(r));
+          circle.setAttribute("fill", "none");
+          circle.setAttribute("stroke", colors[row.dataset.catSlug] || "#6366f1");
+          circle.setAttribute("stroke-width", "20");
+          circle.setAttribute("stroke-dasharray", seg + " " + (circ - seg));
+          circle.setAttribute("stroke-dashoffset", String(-offset));
+          circle.setAttribute("transform", "rotate(-90 80 80)");
+          const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+          title.textContent = row.dataset.catName + ": ₹" + row.dataset.catTotal + " (" + pct + "%)";
+          circle.appendChild(title);
+          donutSvg.appendChild(circle);
+          offset += seg;
+        });
+      }
+
+      // Monthly Budget Tracker (persisted in localStorage)
+      const budgetBox = document.querySelector(".budget-box");
+      if (budgetBox) {
+        const monthSpent = parseFloat(budgetBox.dataset.monthSpent) || 0;
+        const fill = document.getElementById("budget-fill");
+        const statusEl = document.getElementById("budget-status");
+        const remEl = document.getElementById("budget-remaining");
+        const editBtn = document.getElementById("edit-budget-btn");
+
+        const renderBudget = function () {
+          const limit = parseFloat(localStorage.getItem("sem-monthly-budget")) || 0;
+          if (limit <= 0) {
+            fill.style.width = "0%";
+            fill.className = "budget-fill";
+            statusEl.textContent = "No monthly budget set";
+            remEl.textContent = "";
+            editBtn.textContent = "Set budget";
+            return;
+          }
+          const pct = Math.min(100, (monthSpent / limit) * 100);
+          const diff = limit - monthSpent;
+          fill.style.width = pct.toFixed(1) + "%";
+          fill.className = "budget-fill" + (monthSpent > limit ? " over" : pct >= 80 ? " warn" : "");
+          statusEl.textContent = "₹" + monthSpent.toFixed(2) + " / ₹" + limit.toFixed(2) + " (" + ((monthSpent / limit) * 100).toFixed(0) + "%)";
+          remEl.textContent = diff >= 0 ? "₹" + diff.toFixed(2) + " left" : "₹" + Math.abs(diff).toFixed(2) + " over";
+          editBtn.textContent = "Edit";
+        };
+
+        editBtn.addEventListener("click", function () {
+          const current = localStorage.getItem("sem-monthly-budget") || "";
+          const input = window.prompt("Enter your monthly budget in ₹ (leave blank to clear):", current);
+          if (input === null) return;
+          const val = parseFloat(input);
+          if (!input.trim() || isNaN(val) || val <= 0) {
+            localStorage.removeItem("sem-monthly-budget");
+          } else {
+            localStorage.setItem("sem-monthly-budget", val.toFixed(2));
+          }
+          renderBudget();
+        });
+
+        renderBudget();
+      }
+
+      // Print report button
+      const printBtn = document.getElementById("print-report");
+      if (printBtn) {
+        printBtn.addEventListener("click", function () { window.print(); });
+      }
+
+      // Edit expense modal
+      const editModal = document.getElementById("edit-modal");
+      const editForm = document.getElementById("edit-expense-form");
+      const editCancel = document.getElementById("edit-cancel");
+      if (editModal && editForm) {
+        const titleEl = document.getElementById("edit-title");
+        const amountEl = document.getElementById("edit-amount");
+        const dateEl = document.getElementById("edit-spent-on");
+        const catEl = document.getElementById("edit-category");
+        const payEl = document.getElementById("edit-payment");
+        const noteEl = document.getElementById("edit-note");
+
+        document.querySelectorAll(".edit-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            editForm.action = btn.dataset.editUrl;
+            titleEl.value = btn.dataset.title || "";
+            amountEl.value = btn.dataset.amount || "";
+            dateEl.value = btn.dataset.spentOn || "";
+            catEl.value = btn.dataset.category || "";
+            if (payEl) payEl.value = btn.dataset.payment || "UPI";
+            noteEl.value = btn.dataset.note || "";
+            editModal.hidden = false;
+            titleEl.focus();
+          });
+        });
+
+        const closeEdit = function () { editModal.hidden = true; };
+        editCancel.addEventListener("click", closeEdit);
+        editModal.addEventListener("click", function (e) { if (e.target === editModal) closeEdit(); });
+        document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !editModal.hidden) closeEdit(); });
+      }
+
+      // Live instant search + '/' keyboard shortcut
+      const searchInput = document.getElementById("live-search");
+      const countPill = document.querySelector(".count-pill");
+      const filteredTotalEl = document.getElementById("filtered-total");
+      if (searchInput) {
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "/" && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "SELECT") {
+            e.preventDefault();
+            searchInput.focus();
+          }
+        });
+        if (table) {
+          searchInput.addEventListener("input", function () {
+            const q = searchInput.value.trim().toLowerCase();
+            let visible = 0;
+            let subtotal = 0;
+            table.querySelectorAll("tbody tr").forEach(function (tr) {
+              const hay = (tr.dataset.title + " " + tr.dataset.note + " " + tr.dataset.category).toLowerCase();
+              const show = !q || hay.includes(q);
+              tr.hidden = !show;
+              if (show) {
+                visible++;
+                subtotal += parseFloat(tr.dataset.amount) || 0;
+              }
+            });
+            if (countPill) countPill.textContent = visible + " shown";
+            if (filteredTotalEl) filteredTotalEl.textContent = "Total ₹" + subtotal.toFixed(2);
+          });
+        }
+      }
+
+      // Export visible rows to JSON
+      const exportJsonBtn = document.getElementById("export-json");
+      if (exportJsonBtn && table) {
+        exportJsonBtn.addEventListener("click", function () {
+          const items = Array.from(table.querySelectorAll("tbody tr"))
+            .filter(function (r) { return !r.hidden; })
+            .map(function (r) {
+              return {
+                id: Number(r.dataset.id),
+                spent_on: r.dataset.date,
+                title: r.dataset.title,
+                category: r.dataset.category,
+                amount: parseFloat(r.dataset.amount),
+                note: r.dataset.note
+              };
+            });
+          const blob = new Blob([JSON.stringify(items, null, 2)], { type: "application/json;charset=utf-8;" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "expenses.json";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+        });
+      }
+
+      // Quick expense templates (built-in + custom in localStorage)
+      const addForm = document.getElementById("add-expense-form");
+      const tplBar = document.getElementById("template-bar");
+      const saveTplBtn = document.getElementById("save-template-btn");
+      if (addForm && tplBar) {
+        const applyTpl = function (t) {
+          addForm.querySelector('[name="title"]').value = t.title || "";
+          addForm.querySelector('[name="amount"]').value = t.amount || "";
+          addForm.querySelector('[name="category"]').value = t.category || "Food";
+          addForm.querySelector('[name="note"]').value = t.note || "";
+          addForm.querySelector('[name="title"]').focus();
+        };
+
+        const bindTplBtn = function (btn) {
+          btn.addEventListener("click", function () {
+            applyTpl({
+              title: btn.dataset.title,
+              amount: btn.dataset.amount,
+              category: btn.dataset.category,
+              note: btn.dataset.note
+            });
+          });
+        };
+        tplBar.querySelectorAll(".chip-tpl").forEach(bindTplBtn);
+
+        const loadCustomTemplates = function () {
+          try { return JSON.parse(localStorage.getItem("sem-templates") || "[]"); }
+          catch (e) { return []; }
+        };
+        loadCustomTemplates().forEach(function (t) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "chip chip-tpl chip-custom";
+          btn.textContent = "★ " + t.title;
+          btn.dataset.title = t.title;
+          btn.dataset.amount = t.amount;
+          btn.dataset.category = t.category;
+          btn.dataset.note = t.note || "";
+          bindTplBtn(btn);
+          tplBar.appendChild(btn);
+        });
+
+        if (saveTplBtn) {
+          saveTplBtn.addEventListener("click", function () {
+            const title = addForm.querySelector('[name="title"]').value.trim();
+            const amount = addForm.querySelector('[name="amount"]').value.trim();
+            const category = addForm.querySelector('[name="category"]').value;
+            const note = addForm.querySelector('[name="note"]').value.trim();
+            if (!title || !amount) {
+              window.alert("Enter a Title and Amount first to save a template.");
+              return;
+            }
+            const list = loadCustomTemplates().filter(function (x) { return x.title !== title; });
+            list.push({ title: title, amount: amount, category: category, note: note });
+            localStorage.setItem("sem-templates", JSON.stringify(list.slice(-5)));
+            window.location.reload();
+          });
+        }
+      }
+
+      // Bulk selection & delete bar
+      const bulkForm = document.getElementById("bulk-delete-form");
+      const bulkCount = document.getElementById("bulk-count");
+      const selectAll = document.getElementById("select-all");
+      const bulkClear = document.getElementById("bulk-clear");
+      if (bulkForm && table) {
+        const updateBulkBar = function () {
+          const checked = Array.from(table.querySelectorAll(".row-check:checked"));
+          bulkForm.hidden = checked.length === 0;
+          if (bulkCount) bulkCount.textContent = checked.length + " selected";
+        };
+        table.querySelectorAll(".row-check").forEach(function (cb) {
+          cb.addEventListener("change", updateBulkBar);
+        });
+        if (selectAll) {
+          selectAll.addEventListener("change", function () {
+            table.querySelectorAll("tbody tr").forEach(function (tr) {
+              if (!tr.hidden) {
+                const cb = tr.querySelector(".row-check");
+                if (cb) cb.checked = selectAll.checked;
+              }
+            });
+            updateBulkBar();
+          });
+        }
+        if (bulkClear) {
+          bulkClear.addEventListener("click", function () {
+            if (selectAll) selectAll.checked = false;
+            table.querySelectorAll(".row-check").forEach(function (cb) { cb.checked = false; });
+            updateBulkBar();
+          });
+        }
+        bulkForm.addEventListener("submit", function (e) {
+          const n = table.querySelectorAll(".row-check:checked").length;
+          if (!window.confirm("Delete " + n + " selected expense(s)?")) e.preventDefault();
+        });
+      }
+      // Duplicate expense into Add form
+      document.querySelectorAll(".dup-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const form = document.getElementById("add-expense-form");
+          if (!form) return;
+          form.querySelector('[name="title"]').value = btn.dataset.title || "";
+          form.querySelector('[name="amount"]').value = btn.dataset.amount || "";
+          form.querySelector('[name="category"]').value = btn.dataset.category || "Food";
+          form.querySelector('[name="note"]').value = btn.dataset.note || "";
+          form.scrollIntoView({ behavior: "smooth", block: "center" });
+          form.querySelector('[name="title"]').focus();
+        });
+      });
+
+      // Quick date presets (Today, Last 7 days, This month)
+      const filterForm = document.getElementById("filter-form");
+      if (filterForm) {
+        const fromInput = filterForm.querySelector('[name="date_from"]');
+        const toInput = filterForm.querySelector('[name="date_to"]');
+        const iso = function (d) { return d.toISOString().slice(0, 10); };
+        document.querySelectorAll(".chip-date").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const now = new Date();
+            const todayStr = iso(now);
+            const preset = btn.dataset.preset;
+            if (preset === "today") {
+              fromInput.value = todayStr;
+              toInput.value = todayStr;
+            } else if (preset === "week") {
+              const start = new Date(now);
+              start.setDate(now.getDate() - 6);
+              fromInput.value = iso(start);
+              toInput.value = todayStr;
+            } else if (preset === "month") {
+              const start = new Date(now.getFullYear(), now.getMonth(), 1);
+              fromInput.value = iso(start);
+              toInput.value = todayStr;
+            }
+            filterForm.submit();
+          });
+        });
+      }
+
+      // Import CSV modal
+      const importModal = document.getElementById("import-modal");
+      const openImportBtn = document.getElementById("open-import-btn");
+      const importCancel = document.getElementById("import-cancel");
+      if (importModal && openImportBtn) {
+        openImportBtn.addEventListener("click", function () { importModal.hidden = false; });
+        importCancel.addEventListener("click", function () { importModal.hidden = true; });
+        importModal.addEventListener("click", function (e) { if (e.target === importModal) importModal.hidden = true; });
+        document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !importModal.hidden) importModal.hidden = true; });
+      }
+
+      // Keyboard shortcuts modal + global shortcuts (N, T, ?)
+      const shortcutsModal = document.getElementById("shortcuts-modal");
+      const shortcutsBtn = document.getElementById("shortcuts-btn");
+      const shortcutsClose = document.getElementById("shortcuts-close");
+      if (shortcutsModal && shortcutsBtn) {
+        shortcutsBtn.addEventListener("click", function () { shortcutsModal.hidden = false; });
+        shortcutsClose.addEventListener("click", function () { shortcutsModal.hidden = true; });
+        shortcutsModal.addEventListener("click", function (e) { if (e.target === shortcutsModal) shortcutsModal.hidden = true; });
+      }
+      document.addEventListener("keydown", function (e) {
+        const tag = document.activeElement.tagName;
+        if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+        if (e.key === "n" || e.key === "N") {
+          const titleField = document.querySelector('#add-expense-form [name="title"]');
+          if (titleField) { e.preventDefault(); titleField.focus(); }
+        } else if (e.key === "t" || e.key === "T") {
+          if (themeBtn) { e.preventDefault(); themeBtn.click(); }
+        } else if (e.key === "?") {
+          if (shortcutsModal) { e.preventDefault(); shortcutsModal.hidden = !shortcutsModal.hidden; }
+        } else if (e.key === "Escape" && shortcutsModal && !shortcutsModal.hidden) {
+          shortcutsModal.hidden = true;
+        }
+      });
+
+      // Dynamic greeting & hero actions
+      const greetTitle = document.getElementById("greeting-title");
+      const heroAddBtn = document.getElementById("hero-add-btn");
+      if (greetTitle) {
+        const hr = new Date().getHours();
+        const part = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
+        greetTitle.textContent = part + "! Stay on top of your campus spending";
+      }
+      if (heroAddBtn) {
+        heroAddBtn.addEventListener("click", function () {
+          const form = document.getElementById("add-expense-form");
+          if (form) {
+            form.scrollIntoView({ behavior: "smooth", block: "center" });
+            form.querySelector('[name="title"]').focus();
+          }
+        });
+      }
+
+      // Split Bill Calculator Modal
+      const splitModal = document.getElementById("split-modal");
+      const splitOpeners = [document.getElementById("split-bill-btn"), document.getElementById("hero-split-btn")];
+      const splitCancel = document.getElementById("split-cancel");
+      const splitApply = document.getElementById("split-apply");
+      if (splitModal) {
+        const sTotal = document.getElementById("split-total");
+        const sPeople = document.getElementById("split-people");
+        const sTip = document.getElementById("split-tip");
+        const sShare = document.getElementById("split-share");
+        const sTitle = document.getElementById("split-title");
+        const sCat = document.getElementById("split-category");
+
+        const calcShare = function () {
+          const tot = parseFloat(sTotal.value) || 0;
+          const ppl = Math.max(1, parseInt(sPeople.value, 10) || 1);
+          const tip = Math.max(0, parseFloat(sTip.value) || 0);
+          const share = (tot * (1 + tip / 100)) / ppl;
+          sShare.textContent = "₹" + share.toFixed(2);
+          return share;
+        };
+        [sTotal, sPeople, sTip].forEach(function (el) { el.addEventListener("input", calcShare); });
+
+        splitOpeners.forEach(function (btn) {
+          if (btn) btn.addEventListener("click", function () { splitModal.hidden = false; sTotal.focus(); });
+        });
+        splitCancel.addEventListener("click", function () { splitModal.hidden = true; });
+        splitModal.addEventListener("click", function (e) { if (e.target === splitModal) splitModal.hidden = true; });
+        document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !splitModal.hidden) splitModal.hidden = true; });
+
+        splitApply.addEventListener("click", function () {
+          const share = calcShare();
+          const form = document.getElementById("add-expense-form");
+          if (!form || share <= 0) return;
+          form.querySelector('[name="title"]').value = sTitle.value.trim() || "Split bill";
+          form.querySelector('[name="amount"]').value = share.toFixed(2);
+          form.querySelector('[name="category"]').value = sCat.value;
+          form.querySelector('[name="note"]').value = "Split " + (parseInt(sPeople.value, 10) || 1) + " ways (total ₹" + (parseFloat(sTotal.value) || 0).toFixed(2) + ")";
+          splitModal.hidden = true;
+          form.scrollIntoView({ behavior: "smooth", block: "center" });
+          form.querySelector('[name="title"]').focus();
+        });
+      }
+
+      // Accent color theme switcher
+      const accents = {
+        indigo: { primary: "#4f46e5", dark: "#4338ca", soft: "rgba(79, 70, 229, .12)" },
+        emerald: { primary: "#059669", dark: "#047857", soft: "rgba(5, 150, 105, .12)" },
+        rose: { primary: "#e11d48", dark: "#be123c", soft: "rgba(225, 29, 72, .12)" },
+        amber: { primary: "#d97706", dark: "#b45309", soft: "rgba(217, 119, 6, .12)" }
+      };
+      const applyAccent = function (name) {
+        const a = accents[name] || accents.indigo;
+        document.documentElement.style.setProperty("--primary", a.primary);
+        document.documentElement.style.setProperty("--primary-dark", a.dark);
+        document.documentElement.style.setProperty("--primary-soft", a.soft);
+        document.querySelectorAll(".accent-dot").forEach(function (d) {
+          d.classList.toggle("active", d.dataset.accent === name);
+        });
+      };
+      applyAccent(localStorage.getItem("sem-accent") || "indigo");
+      document.querySelectorAll(".accent-dot").forEach(function (dot) {
+        dot.addEventListener("click", function () {
+          localStorage.setItem("sem-accent", dot.dataset.accent);
+          applyAccent(dot.dataset.accent);
+        });
+      });
+
+      // Sample Data Loader
+      const demoBtn = document.getElementById("load-demo-btn");
+      if (demoBtn) {
+        demoBtn.addEventListener("click", async function () {
+          demoBtn.disabled = true;
+          demoBtn.textContent = "Loading...";
+          const today = new Date();
+          const fmt = function (daysAgo) {
+            const d = new Date(today);
+            d.setDate(today.getDate() - daysAgo);
+            return d.toISOString().slice(0, 10);
+          };
+          const samples = [
+            { title: "Hostel Mess", amount: "2400", category: "Food", spent_on: fmt(1), note: "Monthly meal plan" },
+            { title: "Metro & Bus Pass", amount: "450", category: "Transport", spent_on: fmt(2), note: "Campus commute" },
+            { title: "Python & DevOps Book", amount: "620", category: "Books & Supplies", spent_on: fmt(4), note: "Semester reference" },
+            { title: "Movie Night", amount: "320", category: "Entertainment", spent_on: fmt(6), note: "With friends" },
+            { title: "Pharmacy & Vitamins", amount: "210", category: "Health", spent_on: fmt(9), note: "Wellness" }
+          ];
+          for (const item of samples) {
+            const body = new URLSearchParams(item);
+            await fetch("{{ url_for('add') }}", { method: "POST", body: body });
+          }
+          window.location.reload();
+        });
+      }
+
+      // Savings Goals Tracker (localStorage)
+      const goalsGrid = document.getElementById("goals-grid");
+      const addGoalBtn = document.getElementById("add-goal-btn");
+      if (goalsGrid) {
+        const defaultGoals = [
+          { id: 1, name: "Emergency Fund", target: 5000, saved: 2000 },
+          { id: 2, name: "Semester Trip", target: 3000, saved: 900 }
+        ];
+        const getGoals = function () {
+          try {
+            const raw = localStorage.getItem("sem-goals");
+            return raw ? JSON.parse(raw) : defaultGoals;
+          } catch (e) { return defaultGoals; }
+        };
+        const saveGoals = function (list) {
+          localStorage.setItem("sem-goals", JSON.stringify(list));
+        };
+        const renderGoals = function () {
+          const goals = getGoals();
+          if (!goals.length) {
+            goalsGrid.innerHTML = '<p class="muted">No savings goals yet. Click "+ New goal" to add one.</p>';
+            return;
+          }
+          goalsGrid.innerHTML = "";
+          goals.forEach(function (g) {
+            const pct = Math.min(100, Math.round((g.saved / g.target) * 100));
+            const card = document.createElement("div");
+            card.className = "goal-item";
+            card.innerHTML =
+              '<div class="goal-head"><strong>' + g.name + '</strong><span class="tabular">' + pct + '%</span></div>' +
+              '<div class="bar"><div class="bar-fill" style="width:' + pct + '%"></div></div>' +
+              '<div class="goal-foot tabular"><span>₹' + Number(g.saved).toFixed(0) + ' / ₹' + Number(g.target).toFixed(0) + '</span>' +
+              '<div class="goal-btns"><button type="button" class="chip" data-topup="500">+₹500</button>' +
+              '<button type="button" class="icon-btn" title="Remove goal">✕</button></div></div>';
+            card.querySelector("[data-topup]").addEventListener("click", function () {
+              g.saved = Number(g.saved) + 500;
+              saveGoals(goals);
+              renderGoals();
+            });
+            card.querySelector(".icon-btn").addEventListener("click", function () {
+              saveGoals(goals.filter(function (x) { return x.id !== g.id; }));
+              renderGoals();
+            });
+            goalsGrid.appendChild(card);
+          });
+        };
+        if (addGoalBtn) {
+          addGoalBtn.addEventListener("click", function () {
+            const name = window.prompt("Goal name (e.g. New Headphones):");
+            if (!name || !name.trim()) return;
+            const target = parseFloat(window.prompt("Target amount (₹):", "2500"));
+            if (!target || target <= 0) return;
+            const goals = getGoals();
+            goals.push({ id: Date.now(), name: name.trim(), target: target, saved: 0 });
+            saveGoals(goals);
+            renderGoals();
+          });
+        }
+        renderGoals();
+      }
+
+      // Dashboard View Tabs
+      const tabs = document.querySelectorAll(".view-tab");
+      const sections = document.querySelectorAll("[data-section]");
+      const applyView = function (view) {
+        tabs.forEach(function (t) { t.classList.toggle("active", t.dataset.view === view); });
+        sections.forEach(function (sec) {
+          sec.hidden = view !== "all" && sec.dataset.section !== view;
+        });
+        localStorage.setItem("sem-view", view);
+      };
+      if (tabs.length) {
+        applyView(localStorage.getItem("sem-view") || "all");
+        tabs.forEach(function (t) {
+          t.addEventListener("click", function () { applyView(t.dataset.view); });
+        });
+      }
+
+      // Copy Summary to Clipboard
+      const copyBtn = document.getElementById("copy-summary-btn");
+      if (copyBtn) {
+        copyBtn.addEventListener("click", async function () {
+          const text = "Student Expense Manager Summary\n" +
+            "Total Spent: ₹{{ '%.2f'|format(summary.total) }}\n" +
+            "This Month: ₹{{ '%.2f'|format(summary.this_month) }}\n" +
+            "Today: ₹{{ '%.2f'|format(summary.today_total) }}\n" +
+            "Expenses Logged: {{ summary.count }}\n" +
+            "Top Category: {{ summary.top_category }}";
+          try {
+            await navigator.clipboard.writeText(text);
+            const orig = copyBtn.textContent;
+            copyBtn.textContent = "✓";
+            setTimeout(function () { copyBtn.textContent = orig; }, 1500);
+          } catch (e) {
+            window.prompt("Copy summary:", text);
+          }
+        });
+      }
+
+      // Recurring Subscriptions Manager (localStorage + 1-click log)
+      const recList = document.getElementById("recurring-list");
+      const addRecBtn = document.getElementById("add-rec-btn");
+      if (recList) {
+        const defaultRec = [
+          { id: 1, title: "Wi-Fi & Data", amount: 499, category: "Rent & Utilities", payment: "UPI" },
+          { id: 2, title: "Gym Membership", amount: 600, category: "Health", payment: "Card" }
+        ];
+        const getRec = function () {
+          try {
+            const raw = localStorage.getItem("sem-recurring");
+            return raw ? JSON.parse(raw) : defaultRec;
+          } catch (e) { return defaultRec; }
+        };
+        const saveRec = function (list) { localStorage.setItem("sem-recurring", JSON.stringify(list)); };
+        const renderRec = function () {
+          const items = getRec();
+          if (!items.length) {
+            recList.innerHTML = '<p class="muted">No recurring items yet. Click "+ Add recurring" to add one.</p>';
+            return;
+          }
+          recList.innerHTML = "";
+          items.forEach(function (item) {
+            const row = document.createElement("div");
+            row.className = "rec-item";
+            row.innerHTML =
+              '<div><strong>' + item.title + '</strong><small class="muted">' + item.category + ' · ' + item.payment + '</small></div>' +
+              '<div class="rec-actions"><span class="tabular">₹' + Number(item.amount).toFixed(0) + '</span>' +
+              '<button type="button" class="chip" data-log>Log now</button>' +
+              '<button type="button" class="icon-btn" title="Remove">✕</button></div>';
+            row.querySelector("[data-log]").addEventListener("click", async function () {
+              const body = new URLSearchParams({
+                title: item.title,
+                amount: String(item.amount),
+                category: item.category,
+                payment_method: item.payment || "UPI",
+                spent_on: new Date().toISOString().slice(0, 10),
+                note: "Recurring subscription"
+              });
+              await fetch("{{ url_for('add') }}", { method: "POST", body: body });
+              window.location.reload();
+            });
+            row.querySelector(".icon-btn").addEventListener("click", function () {
+              saveRec(items.filter(function (x) { return x.id !== item.id; }));
+              renderRec();
+            });
+            recList.appendChild(row);
+          });
+        };
+        if (addRecBtn) {
+          addRecBtn.addEventListener("click", function () {
+            const title = window.prompt("Subscription name (e.g. Spotify Student):");
+            if (!title || !title.trim()) return;
+            const amount = parseFloat(window.prompt("Monthly amount (₹):", "99"));
+            if (!amount || amount <= 0) return;
+            const items = getRec();
+            items.push({ id: Date.now(), title: title.trim(), amount: amount, category: "Entertainment", payment: "UPI" });
+            saveRec(items);
+            renderRec();
+          });
+        }
+        renderRec();
+      }
+    })();
+  </script>
 </body>
 </html>

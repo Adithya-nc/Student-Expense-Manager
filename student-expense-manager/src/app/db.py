@@ -12,23 +12,27 @@ from flask import current_app, g
 
 SQLITE_SCHEMA = """
 CREATE TABLE IF NOT EXISTS expenses (
-    id        INTEGER PRIMARY KEY AUTOINCREMENT,
-    title     TEXT NOT NULL,
-    amount    REAL NOT NULL,
-    category  TEXT NOT NULL,
-    spent_on  TEXT NOT NULL,
-    note      TEXT DEFAULT ''
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    title          TEXT NOT NULL,
+    amount         REAL NOT NULL,
+    category       TEXT NOT NULL,
+    spent_on       TEXT NOT NULL,
+    note           TEXT DEFAULT '',
+    payment_method TEXT DEFAULT 'UPI',
+    is_pinned      INTEGER DEFAULT 0
 )
 """
 
 POSTGRES_SCHEMA = """
 CREATE TABLE IF NOT EXISTS expenses (
-    id        SERIAL PRIMARY KEY,
-    title     TEXT NOT NULL,
-    amount    NUMERIC(10, 2) NOT NULL,
-    category  TEXT NOT NULL,
-    spent_on  TEXT NOT NULL,
-    note      TEXT DEFAULT ''
+    id             SERIAL PRIMARY KEY,
+    title          TEXT NOT NULL,
+    amount         NUMERIC(10, 2) NOT NULL,
+    category       TEXT NOT NULL,
+    spent_on       TEXT NOT NULL,
+    note           TEXT DEFAULT '',
+    payment_method TEXT DEFAULT 'UPI',
+    is_pinned      INTEGER DEFAULT 0
 )
 """
 
@@ -87,6 +91,15 @@ class Database:
 
     def init_schema(self):
         self.execute(POSTGRES_SCHEMA if self.is_postgres else SQLITE_SCHEMA)
+        if self.is_postgres:
+            self.execute("ALTER TABLE expenses ADD COLUMN IF NOT EXISTS payment_method TEXT DEFAULT 'UPI'")
+            self.execute("ALTER TABLE expenses ADD COLUMN IF NOT EXISTS is_pinned INTEGER DEFAULT 0")
+        else:
+            cols = {row["name"] for row in self.query("PRAGMA table_info(expenses)")}
+            if "payment_method" not in cols:
+                self.execute("ALTER TABLE expenses ADD COLUMN payment_method TEXT DEFAULT 'UPI'")
+            if "is_pinned" not in cols:
+                self.execute("ALTER TABLE expenses ADD COLUMN is_pinned INTEGER DEFAULT 0")
 
     def close(self):
         self.conn.close()

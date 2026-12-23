@@ -1,4 +1,5 @@
 """Automated unit tests (run with: pytest  OR  python -m unittest)."""
+import io
 import os
 import sys
 import tempfile
@@ -114,6 +115,123 @@ class ExpenseAppTests(unittest.TestCase):
         summary = self.client.get("/api/summary").get_json()
         self.assertEqual(summary["total"], 60.0)
         self.assertEqual(summary["count"], 1)
+
+    def test_edit_expense_updates_fields(self):
+        self.add(title="Tea", amount="20", category="Food", spent_on="2026-01-10")
+        expense_id = self.client.get("/api/expenses").get_json()[0]["id"]
+        resp = self.client.post(
+            f"/edit/{expense_id}",
+            data={
+                "title": "Green Tea",
+                "amount": "35.50",
+                "category": "Health",
+                "spent_on": "2026-01-11",
+                "note": "Updated note",
+            },
+            follow_redirects=True,
+        )
+        self.assertIn(b"Expense updated.", resp.data)
+        updated = self.client.get(f"/api/expenses/{expense_id}").get_json()
+        self.assertEqual(updated["title"], "Green Tea")
+        self.assertAlmostEqual(updated["amount"], 35.50)
+        self.assertEqual(updated["category"], "Health")
+        self.assertEqual(updated["note"], "Updated note")
+
+    def test_edit_missing_expense_shows_error(self):
+        resp = self.client.post(
+            "/edit/9999",
+            data={"title": "Ghost", "amount": "10", "category": "Other", "spent_on": "2026-01-01"},
+            follow_redirects=True,
+        )
+        self.assertIn(b"Expense not found.", resp.data)
+
+    def test_filter_by_date_range(self):
+        self.add(title="Jan item", spent_on="2026-01-10", amount="50")
+        self.add(title="Feb item", spent_on="2026-02-15", amount="75")
+        self.add(title="Mar item", spent_on="2026-03-20", amount="100")
+        items = self.client.get("/api/expenses?date_from=2026-02-01&date_to=2026-02-28").get_json()
+        self.assertEqual([e["title"] for e in items], ["Feb item"])
+
+    def test_bulk_delete_expenses(self):
+        self.add(title="One", amount="10")
+        self.add(title="Two", amount="20")
+        self.add(title="Three", amount="30")
+        ids = [e["id"] for e in self.client.get("/api/expenses").get_json()]
+        resp = self.client.post(
+            "/delete-bulk",
+            data={"expense_ids": [str(ids[0]), str(ids[1])]},
+            follow_redirects=True,
+        )
+        self.assertIn(b"Deleted 2 expense(s).", resp.data)
+        remaining = self.client.get("/api/expenses").get_json()
+        self.assertEqual(len(remaining), 1)
+
+    def test_bulk_delete_empty_shows_error(self):
+        resp = self.client.post("/delete-bulk", data={}, follow_redirects=True)
+        self.assertIn(b"No expenses selected.", resp.data)
+
+    def test_summary_includes_average_and_highest(self):
+        self.add(title="Small", amount="40", category="Food")
+        self.add(title="Large", amount="100", category="Transport")
+        summary = self.client.get("/api/summary").get_json()
+        self.assertAlmostEqual(summary["average"], 70.0)
+        self.assertAlmostEqual(summary["highest"], 100.0)
+
+    def test_import_csv_adds_valid_rows_and_skips_invalid(self):
+        csv_body = (
+            "Date,Title,Category,Amount,Note\n"
+            "2026-01-20,Notebook,Books & Supplies,120.00,Class notes\n"
+            "2026-01-21,Bad Row,Food,-15,Invalid negative\n"
+        )
+        resp = self.client.post(
+            "/import",
+            data={"file": (io.BytesIO(csv_body.encode("utf-8")), "expenses.csv")},
+            content_type="multipart/form-data",
+            follow_redirects=True,
+        )
+        self.assertIn(b"Imported 1 expense(s). Skipped 1 invalid row(s).", resp.data)
+        items = self.client.get("/api/expenses").get_json()
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["title"], "Notebook")
+
+    def test_payment_method_and_filter(self):
+        self.add(title="Coffee", amount="50", payment_method="Cash")
+        self.add(title="Cab", amount="180", payment_method="UPI")
+        cash_items = self.client.get("/api/expenses?payment_method=Cash").get_json()
+        self.assertEqual([e["title"] for e in cash_items], ["Coffee"])
+
+    def test_toggle_pin_and_pinned_filter(self):
+        self.add(title="Normal", amount="30")
+        self.add(title="Tuition", amount="5000")
+        items = self.client.get("/api/expenses").get_json()
+        tuition_id = next(e["id"] for e in items if e["title"] == "Tuition")
+        resp = self.client.post(f"/toggle-pin/{tuition_id}", follow_redirects=True)
+        self.assertIn(b"Expense pinned.", resp.data)
+        pinned = self.client.get("/api/expenses?pinned=1").get_json()
+        self.assertEqual([e["title"] for e in pinned], ["Tuition"])
+
+    def test_rest_api_crud_and_clear_all(self):
+        create = self.client.post(
+            "/api/expenses",
+            json={"title": "API Snack", "amount": 90, "category": "Food", "payment_method": "Card"},
+        )
+        self.assertEqual(create.status_code, 201)
+        item_id = self.client.get("/api/expenses").get_json()[0]["id"]
+
+        upd = self.client.put(
+            f"/api/expenses/{item_id}",
+            json={"title": "API Dinner", "amount": 150, "category": "Food", "payment_method": "UPI"},
+        )
+        self.assertEqual(upd.status_code, 200)
+        self.assertEqual(upd.get_json()["title"], "API Dinner")
+
+        summary = self.client.get("/api/summary").get_json()
+        self.assertEqual(len(summary["daily_trend"]), 7)
+        self.assertTrue(any(p["method"] == "UPI" for p in summary["by_payment"]))
+
+        clear = self.client.post("/clear-all", follow_redirects=True)
+        self.assertIn(b"Cleared 1 expense(s).", clear.data)
+        self.assertEqual(self.client.get("/api/expenses").get_json(), [])
 
 
     def test_update_expense_model(self):

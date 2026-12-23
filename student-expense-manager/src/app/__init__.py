@@ -1,4 +1,6 @@
 """Student Expense Manager - Flask application factory."""
+import csv
+import io
 import os
 
 from flask import (Flask, flash, jsonify, redirect, render_template, request,
@@ -24,14 +26,24 @@ def create_app(config=None):
         search = request.args.get("search", "").strip()
         date_from = request.args.get("date_from", "").strip()
         date_to = request.args.get("date_to", "").strip()
+        selected_payment = request.args.get("payment_method", "").strip()
+        pinned_only = request.args.get("pinned") == "1"
         return render_template(
             "index.html",
             expenses=models.list_expenses(
-                selected or None, search or None, date_from or None, date_to or None
+                selected or None,
+                search or None,
+                date_from or None,
+                date_to or None,
+                selected_payment or None,
+                pinned_only,
             ),
             summary=models.get_summary(),
             categories=models.CATEGORIES,
+            payment_methods=models.PAYMENT_METHODS,
             selected=selected,
+            selected_payment=selected_payment,
+            pinned_only=pinned_only,
             search=search,
             date_from=date_from,
             date_to=date_to,
@@ -49,6 +61,18 @@ def create_app(config=None):
             flash("Expense added.", "success")
         return redirect(url_for("index"))
 
+    @app.route("/edit/<int:expense_id>", methods=["POST"])
+    def edit(expense_id):
+        data, errors = models.validate_expense(request.form)
+        if errors:
+            for message in errors:
+                flash(message, "error")
+        elif models.update_expense(expense_id, data):
+            flash("Expense updated.", "success")
+        else:
+            flash("Expense not found.", "error")
+        return redirect(url_for("index"))
+
     @app.route("/delete/<int:expense_id>", methods=["POST"])
     def delete(expense_id):
         if models.delete_expense(expense_id):
@@ -57,61 +81,107 @@ def create_app(config=None):
             flash("Expense not found.", "error")
         return redirect(url_for("index"))
 
-    @app.route("/edit/<int:expense_id>", methods=["POST"])
-    def edit(expense_id):
-        if models.get_expense(expense_id) is None:
-            flash("Expense not found.", "error")
-            return redirect(url_for("index"))
-        data, errors = models.validate_expense(request.form)
-        if errors:
-            for message in errors:
-                flash(message, "error")
+    @app.route("/delete-bulk", methods=["POST"])
+    def delete_bulk():
+        ids = request.form.getlist("expense_ids")
+        removed = models.delete_expenses(ids)
+        if removed:
+            flash(f"Deleted {removed} expense(s).", "success")
         else:
-            models.update_expense(expense_id, data)
-            flash("Expense updated.", "success")
+            flash("No expenses selected.", "error")
         return redirect(url_for("index"))
 
-    @app.route("/api/expenses")
+    @app.route("/import", methods=["POST"])
+    def import_csv():
+        uploaded = request.files.get("file")
+        if not uploaded or not uploaded.filename:
+            flash("Please choose a CSV file to import.", "error")
+            return redirect(url_for("index"))
+        try:
+            text = uploaded.read().decode("utf-8-sig")
+        except UnicodeDecodeError:
+            flash("CSV file must be UTF-8 encoded.", "error")
+            return redirect(url_for("index"))
+
+        reader = csv.DictReader(io.StringIO(text))
+        added = 0
+        skipped = 0
+        for row in reader:
+            norm = {(k or "").strip().lower(): (v or "").strip() for k, v in row.items()}
+            form_data = {
+                "title": norm.get("title", ""),
+                "amount": norm.get("amount", ""),
+                "category": norm.get("category", "Other") or "Other",
+                "spent_on": norm.get("date") or norm.get("spent_on") or "",
+                "note": norm.get("note", ""),
+            }
+            data, errors = models.validate_expense(form_data)
+            if errors:
+                skipped += 1
+            else:
+                models.add_expense(data)
+                added += 1
+
+        if added:
+            msg = f"Imported {added} expense(s)."
+            if skipped:
+                msg += f" Skipped {skipped} invalid row(s)."
+            flash(msg, "success")
+        else:
+            flash("No valid expenses found in CSV.", "error")
+        return redirect(url_for("index"))
+
+    @app.route("/toggle-pin/<int:expense_id>", methods=["POST"])
+    def toggle_pin(expense_id):
+        state = models.toggle_pin(expense_id)
+        if state is None:
+            flash("Expense not found.", "error")
+        else:
+            flash("Expense pinned." if state else "Expense unpinned.", "success")
+        return redirect(url_for("index"))
+
+    @app.route("/clear-all", methods=["POST"])
+    def clear_all():
+        removed = models.clear_all_expenses()
+        flash(f"Cleared {removed} expense(s)." if removed else "Nothing to clear.", "success" if removed else "error")
+        return redirect(url_for("index"))
+
+    @app.route("/api/expenses", methods=["GET", "POST"])
     def api_expenses():
+        if request.method == "POST":
+            payload = request.get_json(silent=True) or request.form
+            data, errors = models.validate_expense(payload)
+            if errors:
+                return jsonify(errors=errors), 400
+            models.add_expense(data)
+            created = models.list_expenses()[0]
+            return jsonify(created), 201
         category = request.args.get("category") or None
         search = (request.args.get("search") or "").strip() or None
         date_from = (request.args.get("date_from") or "").strip() or None
         date_to = (request.args.get("date_to") or "").strip() or None
-        return jsonify(models.list_expenses(category, search, date_from, date_to))
+        payment_method = (request.args.get("payment_method") or "").strip() or None
+        pinned_only = request.args.get("pinned") == "1"
+        return jsonify(models.list_expenses(category, search, date_from, date_to, payment_method, pinned_only))
 
-    @app.route("/api/expenses", methods=["POST"])
-    def api_create_expense():
-        payload = request.get_json(silent=True) or {}
-        data, errors = models.validate_expense(payload)
-        if errors:
-            return jsonify(errors=errors), 400
-        models.add_expense(data)
-        created = models.list_expenses()[0]
-        return jsonify(created), 201
-
-    @app.route("/api/expenses/<int:expense_id>")
+    @app.route("/api/expenses/<int:expense_id>", methods=["GET", "PUT", "DELETE"])
     def api_expense_detail(expense_id):
+        if request.method == "DELETE":
+            if models.delete_expense(expense_id):
+                return jsonify(status="deleted"), 200
+            return jsonify(error="Expense not found."), 404
+        if request.method == "PUT":
+            payload = request.get_json(silent=True) or request.form
+            data, errors = models.validate_expense(payload)
+            if errors:
+                return jsonify(errors=errors), 400
+            if models.update_expense(expense_id, data):
+                return jsonify(models.get_expense(expense_id)), 200
+            return jsonify(error="Expense not found."), 404
         expense = models.get_expense(expense_id)
         if expense is None:
             return jsonify(error="Expense not found."), 404
         return jsonify(expense)
-
-    @app.route("/api/expenses/<int:expense_id>", methods=["PUT"])
-    def api_update_expense(expense_id):
-        if models.get_expense(expense_id) is None:
-            return jsonify(error="Expense not found."), 404
-        payload = request.get_json(silent=True) or {}
-        data, errors = models.validate_expense(payload)
-        if errors:
-            return jsonify(errors=errors), 400
-        models.update_expense(expense_id, data)
-        return jsonify(models.get_expense(expense_id)), 200
-
-    @app.route("/api/expenses/<int:expense_id>", methods=["DELETE"])
-    def api_delete_expense(expense_id):
-        if not models.delete_expense(expense_id):
-            return jsonify(error="Expense not found."), 404
-        return jsonify(status="deleted"), 200
 
     @app.route("/api/summary")
     def api_summary():

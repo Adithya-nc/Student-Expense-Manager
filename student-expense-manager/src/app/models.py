@@ -1,6 +1,6 @@
 """Business logic for expenses (kept separate from the web routes)."""
 import math
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from .db import get_db
 
@@ -17,6 +17,8 @@ CATEGORIES = [
     "Other",
 ]
 
+PAYMENT_METHODS = ["UPI", "Cash", "Card", "NetBanking"]
+
 
 def validate_expense(form):
     """Return (clean_data, errors) for a submitted expense form."""
@@ -25,6 +27,7 @@ def validate_expense(form):
     category = (form.get("category") or "").strip()
     note = (form.get("note") or "").strip()
     spent_on = (form.get("spent_on") or "").strip() or date.today().isoformat()
+    payment_method = (form.get("payment_method") or "UPI").strip() or "UPI"
 
     if not title:
         errors.append("Title is required.")
@@ -34,6 +37,8 @@ def validate_expense(form):
         errors.append(f"Note must be at most {MAX_NOTE_LENGTH} characters.")
     if category not in CATEGORIES:
         errors.append("Please choose a valid category.")
+    if payment_method not in PAYMENT_METHODS:
+        errors.append("Please choose a valid payment method.")
 
     amount = None
     try:
@@ -58,20 +63,28 @@ def validate_expense(form):
         "category": category,
         "spent_on": spent_on,
         "note": note,
+        "payment_method": payment_method,
     }
     return data, errors
 
 
 def add_expense(data):
     get_db().execute(
-        "INSERT INTO expenses (title, amount, category, spent_on, note) "
-        "VALUES (?, ?, ?, ?, ?)",
-        (data["title"], data["amount"], data["category"], data["spent_on"], data["note"]),
+        "INSERT INTO expenses (title, amount, category, spent_on, note, payment_method) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (
+            data["title"],
+            data["amount"],
+            data["category"],
+            data["spent_on"],
+            data["note"],
+            data.get("payment_method", "UPI"),
+        ),
     )
 
 
-def list_expenses(category=None, search=None, date_from=None, date_to=None):
-    """List expenses, optionally filtered by category, keyword search, and date range."""
+def list_expenses(category=None, search=None, date_from=None, date_to=None, payment_method=None, pinned_only=False):
+    """List expenses, optionally filtered by category, keyword, date range, payment method, and pin state."""
     clauses = []
     params = []
     if category:
@@ -88,10 +101,15 @@ def list_expenses(category=None, search=None, date_from=None, date_to=None):
     if date_to:
         clauses.append("spent_on <= ?")
         params.append(date_to)
+    if payment_method:
+        clauses.append("payment_method = ?")
+        params.append(payment_method)
+    if pinned_only:
+        clauses.append("is_pinned = 1")
     sql = "SELECT * FROM expenses"
     if clauses:
         sql += " WHERE " + " AND ".join(clauses)
-    sql += " ORDER BY spent_on DESC, id DESC"
+    sql += " ORDER BY is_pinned DESC, spent_on DESC, id DESC"
     return get_db().query(sql, tuple(params))
 
 
@@ -102,10 +120,10 @@ def get_expense(expense_id):
 
 
 def update_expense(expense_id, data):
-    """Update an existing expense by ID and return True if a row was modified."""
+    """Update an existing expense by ID and return True if a row was updated."""
     return (
         get_db().execute(
-            "UPDATE expenses SET title = ?, amount = ?, category = ?, spent_on = ?, note = ? "
+            "UPDATE expenses SET title = ?, amount = ?, category = ?, spent_on = ?, note = ?, payment_method = ? "
             "WHERE id = ?",
             (
                 data["title"],
@@ -113,6 +131,7 @@ def update_expense(expense_id, data):
                 data["category"],
                 data["spent_on"],
                 data["note"],
+                data.get("payment_method", "UPI"),
                 expense_id,
             ),
         )
@@ -120,16 +139,44 @@ def update_expense(expense_id, data):
     )
 
 
+def toggle_pin(expense_id):
+    """Toggle is_pinned on an expense and return the new pin state, or None if not found."""
+    row = get_expense(expense_id)
+    if not row:
+        return None
+    new_state = 0 if row.get("is_pinned") else 1
+    get_db().execute("UPDATE expenses SET is_pinned = ? WHERE id = ?", (new_state, expense_id))
+    return bool(new_state)
+
+
+def clear_all_expenses():
+    """Delete all expenses and return the number of rows removed."""
+    return get_db().execute("DELETE FROM expenses")
 def delete_expense(expense_id):
     """Delete an expense by ID and return True if a row was removed."""
     return get_db().execute("DELETE FROM expenses WHERE id = ?", (expense_id,)) > 0
+
+
+def delete_expenses(expense_ids):
+    """Delete multiple expenses by ID and return the number of rows removed."""
+    clean_ids = [int(i) for i in expense_ids if str(i).isdigit()]
+    if not clean_ids:
+        return 0
+    placeholders = ", ".join("?" for _ in clean_ids)
+    return get_db().execute(
+        f"DELETE FROM expenses WHERE id IN ({placeholders})", tuple(clean_ids)
+    )
 
 
 def get_summary():
     """Totals shown on the dashboard cards and category chart."""
     db = get_db()
     month_prefix = date.today().strftime("%Y-%m") + "%"
-    total = db.query("SELECT COALESCE(SUM(amount), 0) AS t, COUNT(*) AS c FROM expenses")[0]
+    total = db.query(
+        "SELECT COALESCE(SUM(amount), 0) AS t, COUNT(*) AS c, "
+        "COALESCE(AVG(amount), 0) AS avg_amt, COALESCE(MAX(amount), 0) AS max_amt "
+        "FROM expenses"
+    )[0]
     month = db.query(
         "SELECT COALESCE(SUM(amount), 0) AS t FROM expenses WHERE spent_on LIKE ?",
         (month_prefix,),
@@ -138,6 +185,52 @@ def get_summary():
         "SELECT category, SUM(amount) AS total FROM expenses "
         "GROUP BY category ORDER BY total DESC"
     )
+    monthly_rows = db.query(
+        "SELECT SUBSTR(spent_on, 1, 7) AS month, SUM(amount) AS total "
+        "FROM expenses GROUP BY SUBSTR(spent_on, 1, 7) "
+        "ORDER BY month DESC LIMIT 6"
+    )
+    monthly_rows.reverse()
+    max_month = max((float(r["total"]) for r in monthly_rows), default=0.0)
+    for row in monthly_rows:
+        row["total"] = round(float(row["total"]), 2)
+        row["percent"] = round(row["total"] / max_month * 100) if max_month else 0
+
+    today_str = date.today().isoformat()
+    today_row = db.query(
+        "SELECT COALESCE(SUM(amount), 0) AS t FROM expenses WHERE spent_on = ?",
+        (today_str,),
+    )[0]
+
+    by_payment = db.query(
+        "SELECT COALESCE(payment_method, 'UPI') AS method, SUM(amount) AS total, COUNT(*) AS count "
+        "FROM expenses GROUP BY COALESCE(payment_method, 'UPI') ORDER BY total DESC"
+    )
+    for row in by_payment:
+        row["total"] = round(float(row["total"]), 2)
+
+    start_7 = (date.today() - timedelta(days=6)).isoformat()
+    daily_raw = {
+        r["spent_on"]: float(r["total"])
+        for r in db.query(
+            "SELECT spent_on, SUM(amount) AS total FROM expenses "
+            "WHERE spent_on >= ? GROUP BY spent_on",
+            (start_7,),
+        )
+    }
+    daily_trend = []
+    for offset in range(6, -1, -1):
+        d = date.today() - timedelta(days=offset)
+        ds = d.isoformat()
+        daily_trend.append({
+            "date": ds,
+            "label": d.strftime("%a"),
+            "total": round(daily_raw.get(ds, 0.0), 2),
+        })
+    max_day = max((r["total"] for r in daily_trend), default=0.0)
+    for r in daily_trend:
+        r["percent"] = round(r["total"] / max_day * 100) if max_day else 0
+
     grand = float(total["t"])
     for row in by_category:
         row["total"] = float(row["total"])
@@ -145,7 +238,13 @@ def get_summary():
     return {
         "total": round(grand, 2),
         "count": int(total["c"]),
+        "average": round(float(total["avg_amt"]), 2),
+        "highest": round(float(total["max_amt"]), 2),
+        "today_total": round(float(today_row["t"]), 2),
         "this_month": round(float(month["t"]), 2),
         "top_category": by_category[0]["category"] if by_category else "-",
         "by_category": by_category,
+        "by_payment": by_payment,
+        "monthly_trend": monthly_rows,
+        "daily_trend": daily_trend,
     }
