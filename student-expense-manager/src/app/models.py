@@ -79,8 +79,15 @@ def list_expenses(category=None):
     return get_db().query("SELECT * FROM expenses ORDER BY spent_on DESC, id DESC")
 
 
+def get_expense(expense_id):
+    """Return a single expense dict by ID, or None if not found."""
+    rows = get_db().query("SELECT * FROM expenses WHERE id = ?", (expense_id,))
+    return rows[0] if rows else None
+
+
 def delete_expense(expense_id):
-    get_db().execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
+    """Delete an expense by ID and return True if a row was removed."""
+    return get_db().execute("DELETE FROM expenses WHERE id = ?", (expense_id,)) > 0
 
 
 def get_summary():
