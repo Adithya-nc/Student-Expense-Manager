@@ -3,6 +3,9 @@
 # Lightweight official Python image (slim = much smaller than the full image)
 FROM python:3.12-slim
 
+LABEL org.opencontainers.image.title="Student Expense Manager" \
+      org.opencontainers.image.description="Flask app to track student expenses with SQLite/PostgreSQL support"
+
 # Don't write .pyc files and don't buffer logs (so `docker logs` is live)
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
