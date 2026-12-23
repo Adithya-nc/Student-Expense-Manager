@@ -95,6 +95,10 @@ def create_app(config=None):
     def api_summary():
         return jsonify(models.get_summary())
 
+    @app.route("/api/categories")
+    def api_categories():
+        return jsonify(models.CATEGORIES)
+
     @app.route("/health")
     def health():
         """Used by Docker HEALTHCHECK and monitoring."""

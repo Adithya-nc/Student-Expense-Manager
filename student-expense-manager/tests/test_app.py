@@ -175,5 +175,11 @@ class ExpenseAppTests(unittest.TestCase):
         self.assertEqual(bad.status_code, 400)
 
 
+    def test_api_categories(self):
+        resp = self.client.get("/api/categories")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("Food", resp.get_json())
+
+
 if __name__ == "__main__":
     unittest.main()
