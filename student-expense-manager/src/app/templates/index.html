@@ -74,12 +74,16 @@
       <div class="list-head">
         <h2>Expenses</h2>
         <form method="get" action="{{ url_for('index') }}" class="filter">
+          <input type="search" name="search" value="{{ search }}" placeholder="Search title or note...">
           <select name="category" onchange="this.form.submit()">
             <option value="">All categories</option>
             {% for c in categories %}
               <option value="{{ c }}" {% if c == selected %}selected{% endif %}>{{ c }}</option>
             {% endfor %}
           </select>
+          {% if selected or search %}
+            <a href="{{ url_for('index') }}" class="clear-link">Clear</a>
+          {% endif %}
         </form>
       </div>
       {% if expenses %}
