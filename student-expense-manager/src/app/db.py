@@ -77,11 +77,13 @@ class Database:
         return rows
 
     def execute(self, sql, params=()):
-        """Run an INSERT/UPDATE/DELETE and commit."""
+        """Run an INSERT/UPDATE/DELETE, commit, and return affected row count."""
         cur = self.conn.cursor()
         cur.execute(self._sql(sql), params)
         self.conn.commit()
+        rowcount = cur.rowcount
         cur.close()
+        return rowcount
 
     def init_schema(self):
         self.execute(POSTGRES_SCHEMA if self.is_postgres else SQLITE_SCHEMA)
