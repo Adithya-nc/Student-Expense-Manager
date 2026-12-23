@@ -21,12 +21,14 @@ def create_app(config=None):
     @app.route("/")
     def index():
         selected = request.args.get("category", "")
+        search = request.args.get("search", "").strip()
         return render_template(
             "index.html",
-            expenses=models.list_expenses(selected or None),
+            expenses=models.list_expenses(selected or None, search or None),
             summary=models.get_summary(),
             categories=models.CATEGORIES,
             selected=selected,
+            search=search,
             today=models.date.today().isoformat(),
         )
 
@@ -51,7 +53,9 @@ def create_app(config=None):
 
     @app.route("/api/expenses")
     def api_expenses():
-        return jsonify(models.list_expenses(request.args.get("category") or None))
+        category = request.args.get("category") or None
+        search = (request.args.get("search") or "").strip() or None
+        return jsonify(models.list_expenses(category, search))
 
     @app.route("/api/expenses/<int:expense_id>")
     def api_expense_detail(expense_id):
