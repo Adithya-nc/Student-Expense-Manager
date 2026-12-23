@@ -57,6 +57,16 @@ def create_app(config=None):
         search = (request.args.get("search") or "").strip() or None
         return jsonify(models.list_expenses(category, search))
 
+    @app.route("/api/expenses", methods=["POST"])
+    def api_create_expense():
+        payload = request.get_json(silent=True) or {}
+        data, errors = models.validate_expense(payload)
+        if errors:
+            return jsonify(errors=errors), 400
+        models.add_expense(data)
+        created = models.list_expenses()[0]
+        return jsonify(created), 201
+
     @app.route("/api/expenses/<int:expense_id>")
     def api_expense_detail(expense_id):
         expense = models.get_expense(expense_id)

@@ -163,5 +163,17 @@ class ExpenseAppTests(unittest.TestCase):
         self.assertEqual(missing.status_code, 404)
 
 
+    def test_api_create_expense(self):
+        resp = self.client.post(
+            "/api/expenses",
+            json={"title": "Book", "amount": "220", "category": "Books & Supplies",
+                  "spent_on": "2026-02-10", "note": "Python"},
+        )
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.get_json()["title"], "Book")
+        bad = self.client.post("/api/expenses", json={"title": "", "amount": "0"})
+        self.assertEqual(bad.status_code, 400)
+
+
 if __name__ == "__main__":
     unittest.main()
