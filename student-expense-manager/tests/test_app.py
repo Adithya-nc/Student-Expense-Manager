@@ -137,5 +137,21 @@ class ExpenseAppTests(unittest.TestCase):
             self.assertFalse(models.update_expense(9999, row))
 
 
+    def test_api_update_expense(self):
+        self.add(title="Coffee", amount="40")
+        expense_id = self.client.get("/api/expenses").get_json()[0]["id"]
+        resp = self.client.put(
+            f"/api/expenses/{expense_id}",
+            json={"title": "Espresso", "amount": "60", "category": "Food",
+                  "spent_on": "2026-01-16", "note": "Double"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.get_json()["title"], "Espresso")
+        bad = self.client.put(f"/api/expenses/{expense_id}", json={"title": "", "amount": "-1"})
+        self.assertEqual(bad.status_code, 400)
+        missing = self.client.put("/api/expenses/9999", json={"title": "X", "amount": "10", "category": "Food"})
+        self.assertEqual(missing.status_code, 404)
+
+
 if __name__ == "__main__":
     unittest.main()

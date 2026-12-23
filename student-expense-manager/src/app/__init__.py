@@ -64,6 +64,17 @@ def create_app(config=None):
             return jsonify(error="Expense not found."), 404
         return jsonify(expense)
 
+    @app.route("/api/expenses/<int:expense_id>", methods=["PUT"])
+    def api_update_expense(expense_id):
+        if models.get_expense(expense_id) is None:
+            return jsonify(error="Expense not found."), 404
+        payload = request.get_json(silent=True) or {}
+        data, errors = models.validate_expense(payload)
+        if errors:
+            return jsonify(errors=errors), 400
+        models.update_expense(expense_id, data)
+        return jsonify(models.get_expense(expense_id)), 200
+
     @app.route("/api/summary")
     def api_summary():
         return jsonify(models.get_summary())
