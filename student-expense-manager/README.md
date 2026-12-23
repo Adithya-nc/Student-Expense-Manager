@@ -7,7 +7,7 @@ built to demonstrate a complete DevOps pipeline: **Git → CI/CD → Docker → 
 
 ```
 src/            Flask application (app/, run.py)
-tests/          Automated unit tests (8 tests)
+tests/          Automated unit tests (14 tests)
 docker/         Dockerfile
 docs/           Architecture doc, Git workflow plan, report & demo guide
 .github/workflows/ci.yml   CI/CD pipeline
@@ -68,5 +68,7 @@ docker push <your-dockerhub-username>/student-expense-manager:latest
 | GET | `/` | Dashboard |
 | POST | `/add` | Add an expense |
 | POST | `/delete/<id>` | Delete an expense |
-| GET | `/api/expenses?category=Food` | JSON list |
+| GET | `/api/expenses?category=Food&search=lunch` | JSON list (filterable by category and keyword) |
+| GET | `/api/expenses/<id>` | Single expense JSON (404 if not found) |
+| GET | `/api/summary` | JSON spending totals and category breakdown |
 | GET | `/health` | Health check |
