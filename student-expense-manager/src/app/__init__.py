@@ -75,6 +75,12 @@ def create_app(config=None):
         models.update_expense(expense_id, data)
         return jsonify(models.get_expense(expense_id)), 200
 
+    @app.route("/api/expenses/<int:expense_id>", methods=["DELETE"])
+    def api_delete_expense(expense_id):
+        if not models.delete_expense(expense_id):
+            return jsonify(error="Expense not found."), 404
+        return jsonify(status="deleted"), 200
+
     @app.route("/api/summary")
     def api_summary():
         return jsonify(models.get_summary())

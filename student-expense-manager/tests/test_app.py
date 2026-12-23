@@ -153,5 +153,15 @@ class ExpenseAppTests(unittest.TestCase):
         self.assertEqual(missing.status_code, 404)
 
 
+    def test_api_delete_expense(self):
+        self.add(title="Snack", amount="25")
+        expense_id = self.client.get("/api/expenses").get_json()[0]["id"]
+        resp = self.client.delete(f"/api/expenses/{expense_id}")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.get_json()["status"], "deleted")
+        missing = self.client.delete(f"/api/expenses/{expense_id}")
+        self.assertEqual(missing.status_code, 404)
+
+
 if __name__ == "__main__":
     unittest.main()
