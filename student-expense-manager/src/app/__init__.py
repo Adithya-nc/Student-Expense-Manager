@@ -48,6 +48,7 @@ def create_app(config=None):
             date_from=date_from,
             date_to=date_to,
             today=models.date.today().isoformat(),
+            month_label=models.date.today().strftime("%B %Y"),
         )
 
     @app.route("/add", methods=["POST"])
@@ -107,12 +108,16 @@ def create_app(config=None):
         added = 0
         skipped = 0
         for row in reader:
+            if None in row:
+                skipped += 1
+                continue
             norm = {(k or "").strip().lower(): (v or "").strip() for k, v in row.items()}
             form_data = {
                 "title": norm.get("title", ""),
                 "amount": norm.get("amount", ""),
                 "category": norm.get("category", "Other") or "Other",
                 "spent_on": norm.get("date") or norm.get("spent_on") or "",
+                "payment_method": norm.get("payment_method", "UPI"),
                 "note": norm.get("note", ""),
             }
             data, errors = models.validate_expense(form_data)
@@ -153,8 +158,8 @@ def create_app(config=None):
             data, errors = models.validate_expense(payload)
             if errors:
                 return jsonify(errors=errors), 400
-            models.add_expense(data)
-            created = models.list_expenses()[0]
+            expense_id = models.add_expense(data)
+            created = models.get_expense(expense_id)
             return jsonify(created), 201
         category = request.args.get("category") or None
         search = (request.args.get("search") or "").strip() or None
@@ -197,7 +202,8 @@ def create_app(config=None):
         try:
             db.get_db().query("SELECT 1 AS ok")
             return jsonify(status="ok"), 200
-        except Exception as exc:  # pragma: no cover
-            return jsonify(status="error", detail=str(exc)), 503
+        except Exception:  # pragma: no cover
+            app.logger.exception("Database health check failed")
+            return jsonify(status="error"), 503
 
     return app

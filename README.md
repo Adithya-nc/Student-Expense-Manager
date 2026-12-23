@@ -1,72 +1,29 @@
-# 💸 Student Expense Manager
+# Student Expense Manager
 
-A small Flask web app to track student expenses (add, filter, delete, category summary),
-built to demonstrate a complete DevOps pipeline: **Git → CI/CD → Docker → Compose → Registry**.
+Track expenses in rupees, compare monthly spending, and export a filtered ledger. The [active Flask application](student-expense-manager/) uses SQLite locally and PostgreSQL with Docker Compose.
 
-## Project structure
+## Quick start
 
-```
-src/            Flask application (app/, run.py)
-tests/          Automated unit tests (8 tests)
-docker/         Dockerfile
-docs/           Architecture doc, Git workflow plan, report & demo guide
-.github/workflows/ci.yml   CI/CD pipeline
-docker-compose.yml         App + PostgreSQL stack
-```
+From the repository root with Python 3.12 and a POSIX shell, run
 
-## Run locally in VS Code (SQLite, no Docker needed)
-
-1. Open the folder in VS Code (`File > Open Folder`).
-2. Open a terminal (`Ctrl + ~`) and create a virtual environment:
-   ```
-   python -m venv venv
-   venv\Scripts\activate          # Windows
-   source venv/bin/activate       # macOS / Linux
-   ```
-3. Install dependencies: `pip install -r requirements-dev.txt`
-4. Start the app: `python src/run.py`  (or press **F5** in VS Code)
-5. Open http://localhost:5000
-
-## Run the tests
-
-```
-pytest -v
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r student-expense-manager/requirements-dev.txt
+python -m pytest -q
+python student-expense-manager/src/run.py
 ```
 
-## Run with Docker (App + PostgreSQL)
+On Windows PowerShell, activate with `.\.venv\Scripts\Activate.ps1`. Visit http://127.0.0.1:5000 and select **Add expense**. SQLite creates `expenses.db` in the working directory. Keep using the same directory or configure an absolute database path.
 
-```
-docker compose up --build
-```
-Open http://localhost:5000. Data is stored in the `pgdata` volume, so it survives
-`docker compose down` (use `docker compose down -v` to wipe it).
+For the containerized demo, run `docker compose up --build` from the repository root. Stop with `docker compose down`. PostgreSQL keeps its data in a named volume separate from SQLite.
 
-Useful evidence commands:
-```
-docker images
-docker ps
-docker volume ls
-docker network ls
-docker inspect expense-app --format "{{.State.Health.Status}}"
-```
+## Project guide
 
-## Push the image to a registry
+- [Usage, configuration and API](student-expense-manager/README.md)
+- [Code review, fixes and outstanding risks](student-expense-manager/docs/REVIEW.md)
+- [Application source](student-expense-manager/src/app/) and [tests](student-expense-manager/tests/)
 
-**GitHub Container Registry** happens automatically from the pipeline on every push to `main`.
+The older flat app files are archived in `legacy/`. Use the nested app for development. The root `ci.yml` is an example pipeline, outside GitHub Actions' workflow directory. Older project reports describe the original demo.
 
-**Docker Hub (manual):**
-```
-docker login
-docker tag student-expense-manager:latest <your-dockerhub-username>/student-expense-manager:latest
-docker push <your-dockerhub-username>/student-expense-manager:latest
-```
-
-## API endpoints
-
-| Method | Path | Purpose |
-|--------|------|---------|
-| GET | `/` | Dashboard |
-| POST | `/add` | Add an expense |
-| POST | `/delete/<id>` | Delete an expense |
-| GET | `/api/expenses?category=Food` | JSON list |
-| GET | `/health` | Health check |
+**Use a trusted local environment.** Anyone who can reach this single shared ledger can read or delete expenses. Compose includes demo credentials and publishes port 5000.

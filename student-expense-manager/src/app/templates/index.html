@@ -19,14 +19,14 @@
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand">
-        <span class="brand-icon" aria-hidden="true">💸</span>
+        <span class="brand-icon" aria-hidden="true">₹</span>
         <div>
           <h1>Student Expense Manager</h1>
-          <p class="subtitle">Track daily spending, category budgets &amp; monthly totals</p>
+          <p class="subtitle">Personal spending dashboard</p>
         </div>
       </div>
       <div class="topbar-actions">
-        <span class="tag">DevOps Mini Project</span>
+
         <div class="accent-picker" role="group" aria-label="Accent color theme">
           <button type="button" class="accent-dot" data-accent="indigo" style="background:#6366f1" title="Indigo theme" aria-label="Indigo theme"></button>
           <button type="button" class="accent-dot" data-accent="emerald" style="background:#10b981" title="Emerald theme" aria-label="Emerald theme"></button>
@@ -48,17 +48,17 @@
   <main class="container">
     <section class="hero-banner">
       <div class="hero-text">
-        <div class="hero-badges">
-          <span class="hero-badge" id="greeting-badge">✨ Student Wallet</span>
-          <span class="hero-badge hero-badge-today tabular" id="today-spend-badge" data-today-spent="{{ '%.2f'|format(summary.today_total) }}">Today: ₹{{ '%.2f'|format(summary.today_total) }}</span>
-        </div>
-        <h2 id="greeting-title">Stay on top of your campus spending</h2>
-        <p class="hero-sub">Log expenses in seconds, split bills with roommates, and track your monthly budget.</p>
+        <div class="month-label">{{ month_label }} · Monthly spending</div>
+        <h2 class="tabular">₹{{ "{:,.2f}".format(summary.this_month) }}</h2>
+        {% set delta = (summary.this_month - summary.previous_month)|round(2) %}
+        <p class="hero-sub">₹{{ "{:,.2f}".format(summary.previous_month) }} last month
+          {% if delta %} · ₹{{ "{:,.2f}".format(delta|abs) }} {{ 'more' if delta > 0 else 'less' }} this month{% endif %}
+        </p>
       </div>
       <div class="hero-actions">
-        <button type="button" id="hero-add-btn" class="btn hero-btn">+ Quick Log</button>
-        <button type="button" id="hero-split-btn" class="btn-secondary hero-btn-sec">🧮 Split a Bill</button>
-        <button type="button" id="load-demo-btn" class="btn-secondary hero-btn-sec" title="Add sample student expenses to preview charts">✨ Sample Data</button>
+        <button type="button" id="hero-add-btn" class="btn hero-btn">+ Add expense</button>
+        <button type="button" id="hero-split-btn" class="btn-secondary hero-btn-sec">Split a bill</button>
+        <button type="button" id="load-demo-btn" class="btn-secondary hero-btn-sec" title="Add sample student expenses to preview charts">Load sample data</button>
       </div>
     </section>
 
@@ -89,17 +89,17 @@
     <section class="stats" aria-label="Summary metrics">
       <div class="card stat stat-total">
         <div class="stat-head">
-          <span>Total spent</span>
+          <span>All-time spending</span>
           <span class="stat-badge" aria-hidden="true">₹</span>
         </div>
         <strong class="tabular">₹{{ '%.2f'|format(summary.total) }}</strong>
       </div>
       <div class="card stat stat-month">
         <div class="stat-head">
-          <span>This month</span>
+          <span>Today</span>
           <span class="stat-badge" aria-hidden="true">📅</span>
         </div>
-        <strong class="tabular">₹{{ '%.2f'|format(summary.this_month) }}</strong>
+        <strong class="tabular">₹{{ '%.2f'|format(summary.today_total) }}</strong>
       </div>
       <div class="card stat stat-count">
         <div class="stat-head">
@@ -354,6 +354,7 @@
             <button type="button" class="chip chip-date" data-preset="today">Today</button>
             <button type="button" class="chip chip-date" data-preset="week">Last 7 days</button>
             <button type="button" class="chip chip-date" data-preset="month">This month</button>
+            <button type="button" class="chip chip-date" data-preset="previous">Last month</button>
           </div>
           <button type="button" id="open-import-btn" class="btn-secondary" title="Import expenses from CSV">Import CSV</button>
           {% if expenses %}
@@ -507,7 +508,7 @@
   <div id="import-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
     <div class="modal-card modal-card-lg">
       <h3 id="import-modal-title">Import expenses from CSV</h3>
-      <p class="muted" style="margin-bottom: 12px;">Expected columns: <code>Date, Title, Category, Amount, Note</code> (matching Export CSV).</p>
+      <p class="muted" style="margin-bottom: 12px;">Expected columns: <code>Date, Title, Category, Amount, Note, Payment_method</code> (matching Export CSV).</p>
       <form method="post" action="{{ url_for('import_csv') }}" enctype="multipart/form-data" class="form">
         <label>CSV File *
           <input type="file" name="file" accept=".csv,text/csv" required>
@@ -652,19 +653,20 @@
       const exportBtn = document.getElementById("export-csv");
       if (exportBtn && table) {
         exportBtn.addEventListener("click", function () {
-          const rows = Array.from(table.querySelectorAll("tbody tr"));
+          const rows = Array.from(table.querySelectorAll("tbody tr:not([hidden])"));
           const escapeCsv = function (v) {
             const s = String(v || "").replace(/"/g, '""');
             return '"' + s + '"';
           };
-          const lines = ["Date,Title,Category,Amount,Note"];
+          const lines = ["Date,Title,Category,Amount,Note,Payment_method"];
           rows.forEach(function (r) {
             lines.push([
               escapeCsv(r.dataset.date),
               escapeCsv(r.dataset.title),
               escapeCsv(r.dataset.category),
               escapeCsv(r.dataset.amount),
-              escapeCsv(r.dataset.note)
+              escapeCsv(r.dataset.note),
+              escapeCsv(r.dataset.payment)
             ].join(","));
           });
           const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
@@ -877,6 +879,7 @@
                 title: r.dataset.title,
                 category: r.dataset.category,
                 amount: parseFloat(r.dataset.amount),
+                payment_method: r.dataset.payment,
                 note: r.dataset.note
               };
             });
@@ -1008,7 +1011,7 @@
       if (filterForm) {
         const fromInput = filterForm.querySelector('[name="date_from"]');
         const toInput = filterForm.querySelector('[name="date_to"]');
-        const iso = function (d) { return d.toISOString().slice(0, 10); };
+        const iso = function (d) { return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-"); };
         document.querySelectorAll(".chip-date").forEach(function (btn) {
           btn.addEventListener("click", function () {
             const now = new Date();
@@ -1022,6 +1025,9 @@
               start.setDate(now.getDate() - 6);
               fromInput.value = iso(start);
               toInput.value = todayStr;
+            } else if (preset === "previous") {
+              fromInput.value = iso(new Date(now.getFullYear(), now.getMonth()-1, 1));
+              toInput.value = iso(new Date(now.getFullYear(), now.getMonth(), 0));
             } else if (preset === "month") {
               const start = new Date(now.getFullYear(), now.getMonth(), 1);
               fromInput.value = iso(start);
@@ -1057,7 +1063,7 @@
         if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
         if (e.key === "n" || e.key === "N") {
           const titleField = document.querySelector('#add-expense-form [name="title"]');
-          if (titleField) { e.preventDefault(); titleField.focus(); }
+          if (titleField) { e.preventDefault(); heroAddBtn.click(); }
         } else if (e.key === "t" || e.key === "T") {
           if (themeBtn) { e.preventDefault(); themeBtn.click(); }
         } else if (e.key === "?") {
@@ -1067,18 +1073,18 @@
         }
       });
 
-      // Dynamic greeting & hero actions
-      const greetTitle = document.getElementById("greeting-title");
-      const heroAddBtn = document.getElementById("hero-add-btn");
-      if (greetTitle) {
-        const hr = new Date().getHours();
-        const part = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
-        greetTitle.textContent = part + "! Stay on top of your campus spending";
+      function escapeText(value) {
+        const span = document.createElement("span");
+        span.textContent = value;
+        return span.innerHTML;
       }
+
+      const heroAddBtn = document.getElementById("hero-add-btn");
       if (heroAddBtn) {
         heroAddBtn.addEventListener("click", function () {
           const form = document.getElementById("add-expense-form");
           if (form) {
+            if (form.closest("[hidden]")) applyView("overview");
             form.scrollIntoView({ behavior: "smooth", block: "center" });
             form.querySelector('[name="title"]').focus();
           }
@@ -1124,6 +1130,7 @@
           form.querySelector('[name="category"]').value = sCat.value;
           form.querySelector('[name="note"]').value = "Split " + (parseInt(sPeople.value, 10) || 1) + " ways (total ₹" + (parseFloat(sTotal.value) || 0).toFixed(2) + ")";
           splitModal.hidden = true;
+          if (form.closest("[hidden]")) applyView("overview");
           form.scrollIntoView({ behavior: "smooth", block: "center" });
           form.querySelector('[name="title"]').focus();
         });
@@ -1157,13 +1164,14 @@
       const demoBtn = document.getElementById("load-demo-btn");
       if (demoBtn) {
         demoBtn.addEventListener("click", async function () {
+          if (!confirm("Add five sample expenses to your saved ledger?")) return;
           demoBtn.disabled = true;
           demoBtn.textContent = "Loading...";
           const today = new Date();
           const fmt = function (daysAgo) {
             const d = new Date(today);
             d.setDate(today.getDate() - daysAgo);
-            return d.toISOString().slice(0, 10);
+            return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
           };
           const samples = [
             { title: "Hostel Mess", amount: "2400", category: "Food", spent_on: fmt(1), note: "Monthly meal plan" },
@@ -1209,7 +1217,7 @@
             const card = document.createElement("div");
             card.className = "goal-item";
             card.innerHTML =
-              '<div class="goal-head"><strong>' + g.name + '</strong><span class="tabular">' + pct + '%</span></div>' +
+              '<div class="goal-head"><strong>' + escapeText(g.name) + '</strong><span class="tabular">' + pct + '%</span></div>' +
               '<div class="bar"><div class="bar-fill" style="width:' + pct + '%"></div></div>' +
               '<div class="goal-foot tabular"><span>₹' + Number(g.saved).toFixed(0) + ' / ₹' + Number(g.target).toFixed(0) + '</span>' +
               '<div class="goal-btns"><button type="button" class="chip" data-topup="500">+₹500</button>' +
@@ -1245,14 +1253,14 @@
       const tabs = document.querySelectorAll(".view-tab");
       const sections = document.querySelectorAll("[data-section]");
       const applyView = function (view) {
-        tabs.forEach(function (t) { t.classList.toggle("active", t.dataset.view === view); });
+        tabs.forEach(function (t) { t.classList.toggle("active", t.dataset.view === view); t.setAttribute("aria-pressed", t.dataset.view === view); });
         sections.forEach(function (sec) {
           sec.hidden = view !== "all" && sec.dataset.section !== view;
         });
         localStorage.setItem("sem-view", view);
       };
       if (tabs.length) {
-        applyView(localStorage.getItem("sem-view") || "all");
+        applyView(location.search ? "ledger" : localStorage.getItem("sem-view") || "all");
         tabs.forEach(function (t) {
           t.addEventListener("click", function () { applyView(t.dataset.view); });
         });
@@ -1305,7 +1313,7 @@
             const row = document.createElement("div");
             row.className = "rec-item";
             row.innerHTML =
-              '<div><strong>' + item.title + '</strong><small class="muted">' + item.category + ' · ' + item.payment + '</small></div>' +
+              '<div><strong>' + escapeText(item.title) + '</strong><small class="muted">' + escapeText(item.category) + ' · ' + escapeText(item.payment) + '</small></div>' +
               '<div class="rec-actions"><span class="tabular">₹' + Number(item.amount).toFixed(0) + '</span>' +
               '<button type="button" class="chip" data-log>Log now</button>' +
               '<button type="button" class="icon-btn" title="Remove">✕</button></div>';
