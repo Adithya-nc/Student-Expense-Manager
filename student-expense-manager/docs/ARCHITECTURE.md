@@ -9,7 +9,7 @@ spending summaries.
 | Web app / API | Python, Flask, Jinja2 | Routes, validation, UI |
 | Database | SQLite (local) / PostgreSQL 16 (Docker) | Stores expenses |
 | Web server | Gunicorn | Production WSGI server in the container |
-| Tests | pytest / unittest | 8 automated unit tests |
+| Tests | pytest / unittest | 14 automated unit tests |
 | Container | Docker, Docker Compose | Packaging and multi-container run |
 | CI/CD | GitHub Actions | Build, test, image artifact, registry push |
 | Registry | GitHub Container Registry (Docker Hub optional) | Stores the image |
@@ -21,7 +21,7 @@ spending summaries.
 | **Plan** | GitHub Issues / project board; tasks split across 5 members |
 | **Code** | Feature branches, small commits, `.gitignore`, folder structure |
 | **Build** | `pip install` + `compileall` in the pipeline; Docker image build |
-| **Test** | `pytest` runs 8 unit tests on every push and pull request |
+| **Test** | `pytest` runs 14 unit tests on every push and pull request |
 | **Release** | Image tagged `latest` and with the commit SHA |
 | **Deploy** | `docker compose up` runs app + database together |
 | **Operate** | Compose restart policy, named volume, user-defined network |

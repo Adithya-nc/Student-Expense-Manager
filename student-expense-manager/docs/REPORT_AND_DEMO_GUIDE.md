@@ -12,7 +12,7 @@
 | 6 | Part A: Git work | 2 | Commit graph, branches, PR + review, 4 conflict screenshots |
 | 7 | Part C: CI/CD | 2 | Workflow file, green run, **red run** (broken test), fixed green run, failure email |
 | 8 | Part D: Docker | 2 | `docker images`, `docker ps`, volumes, network, compose up, registry page |
-| 9 | Test results | 0.5 | `pytest -v` output (8 passed) |
+| 9 | Test results | 0.5 | `pytest -v` output (14 passed) |
 | 10 | Challenges & learnings | 0.5 | e.g. waiting for DB readiness → healthcheck + `depends_on` |
 | 11 | Conclusion | 0.5 | |
 
@@ -51,7 +51,7 @@ docker compose down      # then "docker compose up" again → expenses are still
 ## Marks checklist (25 + 3 bonus)
 - Git (5): 25+ commits, 2+ branches, conflict, PR review ✔ `GIT_WORKFLOW.md`
 - Architecture (4) ✔ `ARCHITECTURE.md`
-- CI/CD (5): build + 3+ tests (8 included) + artifact + fail/success evidence ✔ `ci.yml`
+- CI/CD (5): build + 3+ tests (14 included) + artifact + fail/success evidence ✔ `ci.yml`
 - Docker (5): Dockerfile, volume, network, Compose, registry ✔
 - Report/demo (4) ✔ this guide
 - Bonus (3): healthchecks in Dockerfile and Compose ✔
