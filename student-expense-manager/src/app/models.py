@@ -70,13 +70,23 @@ def add_expense(data):
     )
 
 
-def list_expenses(category=None):
+def list_expenses(category=None, search=None):
+    """List expenses, optionally filtered by category and keyword search."""
+    clauses = []
+    params = []
     if category:
-        return get_db().query(
-            "SELECT * FROM expenses WHERE category = ? ORDER BY spent_on DESC, id DESC",
-            (category,),
-        )
-    return get_db().query("SELECT * FROM expenses ORDER BY spent_on DESC, id DESC")
+        clauses.append("category = ?")
+        params.append(category)
+    term = search.strip().lower() if search else ""
+    if term:
+        pattern = f"%{term}%"
+        clauses.append("(LOWER(title) LIKE ? OR LOWER(note) LIKE ?)")
+        params.extend([pattern, pattern])
+    sql = "SELECT * FROM expenses"
+    if clauses:
+        sql += " WHERE " + " AND ".join(clauses)
+    sql += " ORDER BY spent_on DESC, id DESC"
+    return get_db().query(sql, tuple(params))
 
 
 def get_expense(expense_id):
