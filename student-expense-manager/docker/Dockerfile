@@ -23,7 +23,7 @@ RUN --mount=type=secret,id=pip_cert if [ -f /run/secrets/pip_cert ]; then export
 COPY src/ ./src/
 
 # Security: run as a non-root user
-RUN useradd --create-home appuser
+RUN useradd --create-home appuser && chmod -R a+rX /app/src
 USER appuser
 
 # Document the port the app listens on
