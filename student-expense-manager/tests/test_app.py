@@ -197,5 +197,18 @@ class ExpenseAppTests(unittest.TestCase):
         self.assertEqual([e["title"] for e in resp.get_json()], ["Target"])
 
 
+    def test_edit_expense_route(self):
+        self.add(title="Old", amount="50")
+        expense_id = self.client.get("/api/expenses").get_json()[0]["id"]
+        resp = self.client.post(
+            f"/edit/{expense_id}",
+            data={"title": "Edited", "amount": "75", "category": "Food",
+                  "spent_on": "2026-01-15", "note": ""},
+            follow_redirects=True,
+        )
+        self.assertIn(b"Expense updated.", resp.data)
+        self.assertEqual(self.client.get(f"/api/expenses/{expense_id}").get_json()["title"], "Edited")
+
+
 if __name__ == "__main__":
     unittest.main()

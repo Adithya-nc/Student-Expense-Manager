@@ -57,6 +57,20 @@ def create_app(config=None):
             flash("Expense not found.", "error")
         return redirect(url_for("index"))
 
+    @app.route("/edit/<int:expense_id>", methods=["POST"])
+    def edit(expense_id):
+        if models.get_expense(expense_id) is None:
+            flash("Expense not found.", "error")
+            return redirect(url_for("index"))
+        data, errors = models.validate_expense(request.form)
+        if errors:
+            for message in errors:
+                flash(message, "error")
+        else:
+            models.update_expense(expense_id, data)
+            flash("Expense updated.", "success")
+        return redirect(url_for("index"))
+
     @app.route("/api/expenses")
     def api_expenses():
         category = request.args.get("category") or None
