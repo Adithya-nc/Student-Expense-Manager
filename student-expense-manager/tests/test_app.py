@@ -116,5 +116,26 @@ class ExpenseAppTests(unittest.TestCase):
         self.assertEqual(summary["count"], 1)
 
 
+    def test_update_expense_model(self):
+        self.add(title="Old Lunch", amount="100")
+        expense_id = self.client.get("/api/expenses").get_json()[0]["id"]
+        with self.app.app_context():
+            updated = models.update_expense(
+                expense_id,
+                {
+                    "title": "New Lunch",
+                    "amount": 150.0,
+                    "category": "Food",
+                    "spent_on": "2026-01-16",
+                    "note": "Updated",
+                },
+            )
+            self.assertTrue(updated)
+            row = models.get_expense(expense_id)
+            self.assertEqual(row["title"], "New Lunch")
+            self.assertAlmostEqual(row["amount"], 150.0)
+            self.assertFalse(models.update_expense(9999, row))
+
+
 if __name__ == "__main__":
     unittest.main()

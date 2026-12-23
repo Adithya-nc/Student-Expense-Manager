@@ -95,6 +95,25 @@ def get_expense(expense_id):
     return rows[0] if rows else None
 
 
+def update_expense(expense_id, data):
+    """Update an existing expense by ID and return True if a row was modified."""
+    return (
+        get_db().execute(
+            "UPDATE expenses SET title = ?, amount = ?, category = ?, spent_on = ?, note = ? "
+            "WHERE id = ?",
+            (
+                data["title"],
+                data["amount"],
+                data["category"],
+                data["spent_on"],
+                data["note"],
+                expense_id,
+            ),
+        )
+        > 0
+    )
+
+
 def delete_expense(expense_id):
     """Delete an expense by ID and return True if a row was removed."""
     return get_db().execute("DELETE FROM expenses WHERE id = ?", (expense_id,)) > 0
