@@ -20,7 +20,7 @@ body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
 .form label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 12px; }
-.form input, .form select, .filter select {
+.form input, .form select, .filter select, .filter input[type="search"] {
   width: 100%; margin-top: 4px; padding: 10px 12px; border: 1px solid var(--border);
   border-radius: 8px; font-size: .95rem; background: #fff; color: var(--text); }
 .form input:focus, .form select:focus { outline: 2px solid var(--primary); border-color: transparent; }
@@ -33,10 +33,15 @@ body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
 .flash.error { background: var(--err-bg); color: var(--err); }
 .bar-row { margin-bottom: 12px; }
 .bar-label { display: flex; justify-content: space-between; font-size: .88rem; margin-bottom: 4px; }
+.bar-pct { color: var(--muted); font-size: .8rem; }
 .bar { background: #eef0f6; border-radius: 999px; height: 10px; overflow: hidden; }
 .bar-fill { background: linear-gradient(90deg, #6366f1, #4f46e5); height: 100%; border-radius: 999px; }
-.list-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.filter select { width: auto; margin: 0; }
+.list-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; }
+.filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.filter input[type="search"] { width: 200px; margin: 0; padding: 8px 12px; font-size: .9rem; }
+.filter select { width: auto; margin: 0; padding: 8px 12px; font-size: .9rem; }
+.clear-link { font-size: .85rem; color: var(--primary); text-decoration: none; font-weight: 500; }
+.clear-link:hover { text-decoration: underline; }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 11px 8px; border-bottom: 1px solid var(--border); font-size: .93rem; }
