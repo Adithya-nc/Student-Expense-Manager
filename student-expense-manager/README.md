@@ -67,8 +67,13 @@ docker push <your-dockerhub-username>/student-expense-manager:latest
 |--------|------|---------|
 | GET | `/` | Dashboard |
 | POST | `/add` | Add an expense |
+| POST | `/edit/<id>` | Update an expense |
 | POST | `/delete/<id>` | Delete an expense |
-| GET | `/api/expenses?category=Food&search=lunch` | JSON list (filterable by category and keyword) |
+| GET | `/api/expenses?category=Food&search=lunch&date_from=2026-01-01&date_to=2026-01-31` | JSON list (filterable by category, keyword, and date range) |
+| POST | `/api/expenses` | Create an expense via JSON |
 | GET | `/api/expenses/<id>` | Single expense JSON (404 if not found) |
+| PUT | `/api/expenses/<id>` | Update an expense via JSON |
+| DELETE | `/api/expenses/<id>` | Delete an expense via JSON |
+| GET | `/api/categories` | List supported expense categories |
 | GET | `/api/summary` | JSON spending totals and category breakdown |
 | GET | `/health` | Health check |
