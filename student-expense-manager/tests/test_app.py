@@ -190,5 +190,12 @@ class ExpenseAppTests(unittest.TestCase):
         self.assertEqual([e["title"] for e in items], ["Feb"])
 
 
+    def test_api_expenses_date_range(self):
+        self.add(title="Early", spent_on="2026-01-05")
+        self.add(title="Target", spent_on="2026-01-20")
+        resp = self.client.get("/api/expenses?date_from=2026-01-10&date_to=2026-01-31")
+        self.assertEqual([e["title"] for e in resp.get_json()], ["Target"])
+
+
 if __name__ == "__main__":
     unittest.main()
